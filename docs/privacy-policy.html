@@ -26,7 +26,7 @@
 <body>
 <main>
   <h1>Game Console Alpha Privacy Policy</h1>
-  <p class="date">Last updated: 25 November 2026</p>
+  <p class="date">Last updated: 29 November 2026</p>
 
   <p>Game Console Alpha is a desktop app for Windows, made by Giksaw Interactive (Gladson Mathew), that gathers the games installed on your PC
   into one library, and can list games you own in Steam or Epic Games that aren't installed yet. This policy explains what information the app uses, where it goes, and what stays on your PC.</p>
@@ -55,8 +55,8 @@
   <code>com.giksaw.gameconsolealpha</code> folders in <code>%APPDATA%</code> and <code>%LOCALAPPDATA%</code> to remove it.</p>
 
   <h2>Information sent to other services</h2>
-  <p>Game Console Alpha connects to the internet only to find and show cover art, and to show the Trending page. Like any
-  web request, each one reveals your IP address to the service you connect to.</p>
+  <p>Game Console Alpha connects to the internet only to find and show cover art, and to show the Trending and Free games
+  pages. Like any web request, each one reveals your IP address to the service you connect to.</p>
   <table>
     <tr><th>Service</th><th>What is sent</th><th>When</th></tr>
     <tr><td>Steam store and Steam Web API<br><small>store.steampowered.com, api.steampowered.com</small></td>
@@ -70,8 +70,17 @@
     <tr><td>Download sites and Google Search, in your web browser</td>
         <td>The game's name</td>
         <td>Only when you click a source in a Trending game's Torrents row</td></tr>
-    <tr><td>Steam store search<br><small>store.steampowered.com</small></td>
-        <td>Names of installed games that aren't from Steam</td>
+    <tr><td>Epic Games Store free-games list<br><small>store-site-backend-static.ak.epicgames.com</small></td>
+        <td>The country set in Windows' region settings (so giveaways and prices match your region)</td>
+        <td>When the app starts and when you open the Free games page (at most every 30 minutes)</td></tr>
+    <tr><td>CheapShark game deals<br><small>cheapshark.com</small></td>
+        <td>Only a request for the current 100%-off deals; nothing about you or your games</td>
+        <td>When the app starts and when you open the Free games page (at most every 30 minutes)</td></tr>
+    <tr><td>Store websites, in your web browser<br><small>Epic Games Store, or another store through cheapshark.com</small></td>
+        <td>The page of the free game you clicked</td>
+        <td>Only when you click a game on the Free games page</td></tr>
+    <tr><td>Steam store search and Steam Web API<br><small>store.steampowered.com, api.steampowered.com</small></td>
+        <td>Names of installed games that aren't from Steam, or the words you type in the cover dialog's artwork search</td>
         <td>Automatically, to find cover art for those games, and when you search for artwork</td></tr>
     <tr><td>Steam image servers<br><small>steamstatic.com</small></td>
         <td>Steam app IDs of games in your library (as image requests)</td>
@@ -84,7 +93,7 @@
         <td>When showing cover art provided by a launcher (for example Epic Games or itch.io) or an image URL you paste yourself</td></tr>
     <tr><td>Google Search, in your web browser</td>
         <td>The game's name</td>
-        <td>Only when you click "Search the web" for cover art</td></tr>
+        <td>Only when you click "Google Images" in the cover dialog</td></tr>
     <tr><td>Store websites, in your web browser<br><small>Steam, Epic Games Store, GOG, itch.io, Microsoft Store</small></td>
         <td>The game's Steam app ID, or its name as a store search</td>
         <td>Only when you click "Open store page"</td></tr>

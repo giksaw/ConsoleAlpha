@@ -41,6 +41,7 @@ pub fn run() {
             commands::missing_paths,
             commands::uninstall_plan,
             commands::uninstall_game,
+            commands::get_free_games,
             commands::search_steam_covers,
             commands::search_steamgriddb_covers,
             commands::browse_store,

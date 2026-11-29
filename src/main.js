@@ -1207,6 +1207,8 @@ function renderRail() {
   }
   html += `<h4>Discover</h4>`;
   html += `<button class="ri ${currentPage === "trend" ? "on" : ""}" data-pg="trend">Trending</button>`;
+  const freeN = freeNowCount();
+  html += `<button class="ri ${currentPage === "free" ? "on" : ""}" data-pg="free">Free games${freeN ? `<em title="Free to claim right now">${freeN}</em>` : ""}</button>`;
   if (settings.show_stores_in_sidebar !== false) {
     const rows = STORE_CATALOG
       .filter((s) => storeConfig.stores[s.id] !== false)
@@ -1234,6 +1236,13 @@ function renderRail() {
 function renderTop() {
   if (currentPage === "set") {
     topEl.innerHTML = `<h1>Sources &amp; settings</h1>`;
+    return;
+  }
+  if (currentPage === "free") {
+    const n = freeNowCount();
+    topEl.innerHTML = `<h1>Free games</h1><span class="n">${freeData ? `${n} free now` : ""}</span>
+      <span style="flex:1"></span>
+      <button class="btn o ic ${freeLoading ? "spin" : ""}" id="frefresh" title="Check for new free games" aria-label="Check for new free games"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
     return;
   }
   if (currentPage === "trend") {
@@ -1479,6 +1488,7 @@ function renderAll() {
   renderRail();
   if (currentPage === "lib") renderLibrary();
   else if (currentPage === "trend") renderTrending();
+  else if (currentPage === "free") renderFree();
   else renderSettings();
 }
 
@@ -2249,6 +2259,133 @@ function torrentSearchLinks(name) {
     ["1337x", `https://1337x.to/search/${q}/1/`],
     ["Online-Fix", onlineFixUrl(name)],
   ].map(([label, url]) => `<button class="tlnk" data-turl="${esc(url)}">${esc(label)}</button>`).join("");
+}
+
+// ── Free games ───────────────────────────────────────────────────────────────
+// Epic's weekly giveaways (now and next) and paid games that are 100% off in
+// other stores (from CheapShark). The backend caches for 30 minutes; the
+// sidebar shows how many are free right now.
+const FREE_STALE_MS = 30 * 60 * 1000;
+let freeData = null;      // { epic_now, epic_next, deals, errors } + at
+let freeLoading = false;
+let freeError = "";
+
+async function loadFreeGames(refresh = false) {
+  if (!isTauri || freeLoading) return;
+  freeLoading = true;
+  freeError = "";
+  if (currentPage === "free") renderFree();
+  try {
+    freeData = { ...(await invoke("get_free_games", { refresh })), at: Date.now() };
+  } catch (e) {
+    freeError = String(e);
+  }
+  freeLoading = false;
+  renderRail();
+  if (currentPage === "free") renderFree();
+}
+
+function freeAll() {
+  return freeData ? [...freeData.epic_now, ...freeData.epic_next, ...freeData.deals] : [];
+}
+
+function freeNowCount() {
+  return freeData ? freeData.epic_now.length + freeData.deals.length : 0;
+}
+
+// The user's copy of a free game, if they already have it: by Steam app id,
+// else by name (installed games first, then owned ones).
+function freeLibraryGame(f) {
+  if (f.steam_app_id) {
+    const g = findGame(`steam_${f.steam_app_id}`);
+    if (g && !isRemoved(g)) return g;
+  }
+  const n = normalizeName(f.title);
+  if (!n) return null;
+  return baseGames().find((g) => !isRemoved(g) && normalizeName(g.name) === n)
+    || ownedGames.find((g) => normalizeName(g.name) === n)
+    || null;
+}
+
+function freeDate(iso, withTime = true) {
+  const d = new Date(iso);
+  if (isNaN(d)) return "";
+  const opts = { weekday: "short", month: "short", day: "numeric" };
+  if (withTime) Object.assign(opts, { hour: "numeric", minute: "2-digit" });
+  return d.toLocaleString(undefined, opts);
+}
+
+// "ends in 3 days" / "ends today" / "starts tomorrow"
+function freeCountdown(iso, verb) {
+  const ms = Date.parse(iso) - Date.now();
+  if (isNaN(ms)) return "";
+  const days = Math.floor(ms / 86400000);
+  if (ms < 0) return "";
+  if (days === 0) return `${verb} today`;
+  if (days === 1) return `${verb} tomorrow`;
+  return `${verb} in ${days} days`;
+}
+
+function renderFreeCard(f, kind) {
+  const lib = freeLibraryGame(f);
+  let overlay = kind === "next"
+    ? `<span class="tag off">Soon</span>`
+    : `<span class="tag off">Free</span>`;
+  if (lib) overlay += `<span class="tag">${lib.owned ? "Owned" : "In library"}</span>`;
+  let cover;
+  if (f.image) {
+    cover = `<div class="cv ${f.wide ? "wide" : ""}" style="background:#222">
+      <img src="${esc(f.image)}" alt="${esc(f.title)}" loading="lazy">${overlay}</div>`;
+  } else {
+    const { background, color } = getCoverGradient(f.title);
+    cover = `<div class="cv" style="background:${background};color:${color}"><span class="nm">${esc(f.title)}</span>${overlay}</div>`;
+  }
+  const was = f.normal_price ? `<s>${esc(f.normal_price)}</s> ` : "";
+  let sub;
+  if (kind === "now") sub = `${was}Free until ${esc(freeDate(f.ends))}`;
+  else if (kind === "next") sub = `${was}Free from ${esc(freeDate(f.starts))}`;
+  else sub = `${was}${esc(f.store)}`;
+  const hint = kind === "now" ? freeCountdown(f.ends, "Ends") : kind === "next" ? freeCountdown(f.starts, "Starts") : "";
+  return `<button class="g" data-free="${esc(f.id)}" title="Open ${esc(f.title)} on ${esc(f.store)}">
+      ${cover}
+      <div class="grow"><b title="${esc(f.title)}">${esc(f.title)}</b></div>
+      <span class="pr">${sub}</span>${hint ? `<span class="pr frhint">${esc(hint)}</span>` : ""}
+    </button>`;
+}
+
+function renderFree() {
+  renderTop();
+  if (!isTauri) {
+    scrollEl.innerHTML = `<div class="empty">Free games need the desktop app.</div>`;
+    return;
+  }
+  if (!freeData) {
+    if (!freeLoading && !freeError) { loadFreeGames(); return; }
+    scrollEl.innerHTML = freeError
+      ? `<div class="empty">Couldn't load free games: ${esc(freeError)} <button class="btn o sm" id="frefresh2">Try again</button></div>`
+      : `<div class="empty">Looking for free games…</div>`;
+    return;
+  }
+  if (!freeLoading && Date.now() - freeData.at > FREE_STALE_MS) loadFreeGames();
+
+  const grid = (list, kind) => `<div class="grid">${list.map((f) => renderFreeCard(f, kind)).join("")}</div>`;
+  const { epic_now, epic_next, deals, errors } = freeData;
+  const epicFailed = errors.some((e) => e.startsWith("Epic"));
+  const dealsFailed = errors.some((e) => !e.startsWith("Epic"));
+  const failed = (e) => `<p class="frsub">Couldn't load this list (${esc(e)}).</p>`;
+
+  scrollEl.innerHTML = `<div class="frpage">
+    <h2>Free on Epic Games now</h2>
+    <p class="frsub">Claim these on the Epic Games Store before the giveaway ends and they're yours to keep.</p>
+    ${epicFailed ? failed(errors.find((e) => e.startsWith("Epic")))
+      : epic_now.length ? grid(epic_now, "now") : `<p class="frsub">No Epic giveaway is running right now.</p>`}
+    ${epic_next.length ? `<h2>Coming next on Epic</h2>
+      <p class="frsub">Free once the current giveaway ends.</p>${grid(epic_next, "next")}` : ""}
+    <h2>100% off in other stores</h2>
+    <p class="frsub">Paid games that are free to keep for a limited time on Steam, GOG, Humble, Fanatical and others. Deals from <a href="#" id="frcs">CheapShark</a>.</p>
+    ${dealsFailed ? failed(errors.find((e) => !e.startsWith("Epic")))
+      : deals.length ? grid(deals, "deal") : `<p class="frsub">Nothing is 100% off in other stores right now. Check back later.</p>`}
+  </div>`;
 }
 
 // ── Details panel ────────────────────────────────────────────────────────────
@@ -3185,6 +3322,16 @@ function setupEventListeners() {
     // Add game
     if (e.target.id === "add") { openDialog(); return; }
     if (e.target.closest("#refresh")) { refreshLibrary(); return; }
+
+    // Free games: open a card's store page, refresh, CheapShark credit
+    const freeCard = e.target.closest("[data-free]");
+    if (freeCard) {
+      const f = freeAll().find((x) => x.id === freeCard.dataset.free);
+      if (f) openExternal(f.url);
+      return;
+    }
+    if (e.target.closest("#frefresh") || e.target.id === "frefresh2") { loadFreeGames(true); return; }
+    if (e.target.id === "frcs") { e.preventDefault(); openExternal("https://www.cheapshark.com/"); return; }
     if (e.target.id === "dok") { addGameFromDialog(); return; }
     if (e.target.id === "dlg-browse") { browseExecutable(); return; }
 
@@ -3398,6 +3545,8 @@ async function init() {
   if (isTauri && (settings.scan_on_startup || allGames.length === 0)) {
     await scanGames({ quiet: true });
   }
+  // The sidebar's "Free games" count; loads in the background.
+  loadFreeGames();
   // After the scan, so games a store just installed aren't offered as new.
   await checkGameFolders();
   setInterval(() => {

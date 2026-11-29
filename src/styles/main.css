@@ -330,6 +330,42 @@ button {
   filter: grayscale(.2) brightness(.8);
 }
 
+/* Free games page */
+.frpage h2 {
+  font-size: 17px;
+  letter-spacing: -.02em;
+  margin: 34px 0 2px;
+}
+
+.frpage h2:first-child {
+  margin-top: 0;
+}
+
+.frsub {
+  color: var(--mute);
+  font-size: 13px;
+  margin: 0 0 16px;
+}
+
+.frsub a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.frpage .g .pr {
+  display: block;
+}
+
+.frpage .g .frhint {
+  color: #b5dc78;
+  font-size: 12px;
+}
+
+/* A landscape image in a portrait card: show it whole, centred */
+.cv.wide img {
+  object-fit: contain;
+}
+
 /* Games whose files are gone: faded art, no Play */
 .g.gone .cv,
 .cv.gone {

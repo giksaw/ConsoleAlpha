@@ -9,3 +9,4 @@ pub mod http;
 pub mod trending;
 pub mod torrent;
 pub mod uninstall;
+pub mod free_games;

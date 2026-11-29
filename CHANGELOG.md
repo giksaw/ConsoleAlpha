@@ -573,6 +573,18 @@ Open DevTools (F12) → Console to see:
 - `split_command` moved to `scanners/common.rs` for both modules.
 - Verified on a real install: the ignored `live_riot` test found `riot_valorant | VALORANT | C:\Riot Games\VALORANT\live` with the right launch command. Launching wasn't tried, because it starts the Riot Client and Vanguard.
 
+## Phase 12.4 — Free Games Page: Epic Giveaways and 100%-off Deals (Nov 29, 2026)
+- New **Free games** page under Discover. The sidebar shows how many games are free to claim right now. It loads in the background at startup.
+  - **Free on Epic Games now:** the current weekly giveaways, with when each ends ("Free until Thu, Dec 3, 9:30 PM", "Ends in 4 days") and the usual price struck out.
+  - **Coming next on Epic:** next week's free games, with their start date.
+  - **100% off in other stores:** paid games that are temporarily free to keep on Steam, GOG, Humble, Fanatical and other stores. Separate from regular sales; credited to CheapShark.
+  - Cards show "Owned" / "In library" when you already have the game (by Steam app id, else by name). Clicking a card opens its store page in the browser to claim it. A refresh button re-checks right away.
+- Backend: `services/free_games.rs` and `get_free_games(refresh)`. Epic data comes from the store's public `freeGamesPromotions` feed, in the user's region, so prices are in their currency. A game counts as free when an offer has `discountPercentage: 0` and is live, or upcoming for the next section. Store links come from `productSlug` or the product-home page mapping, with `/bundles/` for bundles. Portrait art (`OfferImageTall`) is preferred.
+- Other stores come from CheapShark `deals?upperPrice=0`. Only real drops count (normal price > 0, 100% savings); Epic's own deals are skipped because the Epic sections list them. Links use CheapShark's redirect, as its terms ask. Steam deals get portrait art through `portrait_covers`.
+- Both sources are fetched together and cached for 30 minutes. If one fails, the other still shows, with a note.
+- The privacy policy lists the two new hosts and the artwork-search change.
+- Verified: unit tests cover the Epic feed (now / next / ended / bundle links / price) and the CheapShark filter. The ignored `live_free_games` test read the real feeds: Firestone and Bread and Fred (₹539) are free now, and Strange Antiquities (₹639) is free from Dec 3. Nothing is 100% off outside Epic today.
+
 ---
 
 ## Known Issues

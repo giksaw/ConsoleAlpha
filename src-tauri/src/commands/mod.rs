@@ -9,6 +9,7 @@ use crate::services::torrent::{self, TorrentCheck};
 use crate::services::launcher::{shell_open, GameLauncher};
 use crate::services::store_library::{self, InstallStatus, LibraryGame};
 use crate::services::uninstall::{self, UninstallPlan};
+use crate::services::free_games::{self, FreeGames};
 use tauri::State;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -228,6 +229,13 @@ pub async fn uninstall_game(game: GameEntry) -> Result<UninstallPlan, String> {
     tauri::async_runtime::spawn_blocking(move || uninstall::run(&game))
         .await
         .map_err(|e| format!("Uninstall failed: {}", e))?
+}
+
+/// The Free games page: Epic's giveaways (now and next) and paid games that
+/// are 100% off in other stores. Cached for 30 minutes unless `refresh`.
+#[tauri::command]
+pub async fn get_free_games(refresh: Option<bool>) -> Result<FreeGames, String> {
+    Ok(free_games::free_games(&http_client()?, refresh.unwrap_or(false)).await)
 }
 
 /// A page of one of the Trending page's tabs ("top_sellers", "new_trending",
