@@ -556,6 +556,15 @@ Open DevTools (F12) → Console to see:
 - SteamGridDB returns up to 6 covers per matching game (was 4). Steam and SteamGridDB are searched at the same time.
 - "Search the web" is now "Google Images" and searches for what's in the search box. A web image search inside the app was tried and dropped: Bing's results without an API key were full of spam, including explicit results for plain game names.
 
+## Phase 12.2 — Uninstall from the Library (Nov 29, 2026)
+- **Uninstall…** is in every installed game's ⋯ / right-click menu and its details panel. The app never deletes files itself; it hands off to whoever installed the game:
+  - Steam games: `steam://uninstall/<id>`, so Steam asks to confirm and removes the files.
+  - Everything else with a Windows uninstaller (GOG, EA, Ubisoft, Battle.net, Amazon, Rockstar, most local games with an installer): the entry in the registry's Uninstall list whose InstallLocation is the game's folder, or, when it records none, whose uninstaller sits directly in that folder (GOG's `unins000.exe`). It's started with `ShellExecuteW`, so an uninstaller that needs admin gets its UAC prompt. The confirmation names the program as Windows lists it.
+  - Epic Games has no uninstall link, so the Epic library opens with directions (⋯ → Uninstall). Xbox games open Windows' Installed apps.
+  - No uninstaller (a portable local game): the app offers to open the folder so the user can delete it. The game then moves to Uninstalled on its own.
+- New `uninstall_plan(game)` / `uninstall_game(game)` commands in `services/uninstall.rs`. The backend looks up the uninstaller from the game's folder, so the page never passes a command line to run.
+- After an uninstall starts, the game's folder is checked every 5 s (for up to 15 minutes). Once it's gone the library rescans and a toast confirms; Steam and Epic games then show as owned, with Install, on their store's page.
+
 ---
 
 ## Known Issues

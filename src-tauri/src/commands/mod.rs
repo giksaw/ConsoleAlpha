@@ -8,6 +8,7 @@ use crate::services::trending::{self, FilterOptions, StoreFilters, StorePage};
 use crate::services::torrent::{self, TorrentCheck};
 use crate::services::launcher::{shell_open, GameLauncher};
 use crate::services::store_library::{self, InstallStatus, LibraryGame};
+use crate::services::uninstall::{self, UninstallPlan};
 use tauri::State;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -208,6 +209,25 @@ pub async fn missing_paths(paths: Vec<String>) -> Result<Vec<String>, String> {
     })
     .await
     .map_err(|e| format!("Install check failed: {}", e))
+}
+
+/// How uninstalling this game would work, for the confirmation shown first.
+/// Reads the registry, so it runs on the blocking pool.
+#[tauri::command]
+pub async fn uninstall_plan(game: GameEntry) -> Result<UninstallPlan, String> {
+    tauri::async_runtime::spawn_blocking(move || uninstall::plan(&game))
+        .await
+        .map_err(|e| format!("Uninstall lookup failed: {}", e))
+}
+
+/// Start uninstalling a game through its store or its registered uninstaller.
+/// The uninstaller is looked up here from the game's folder; the page never
+/// passes a command to run.
+#[tauri::command]
+pub async fn uninstall_game(game: GameEntry) -> Result<UninstallPlan, String> {
+    tauri::async_runtime::spawn_blocking(move || uninstall::run(&game))
+        .await
+        .map_err(|e| format!("Uninstall failed: {}", e))?
 }
 
 /// A page of one of the Trending page's tabs ("top_sellers", "new_trending",

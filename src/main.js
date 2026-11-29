@@ -848,6 +848,89 @@ async function refreshLibrary() {
   toast(parts.length ? `Library refreshed: ${parts.join(", ")}` : `Library is up to date (${after.size} games)`);
 }
 
+// ── Uninstall ────────────────────────────────────────────────────────────────
+// The backend picks the route (Steam's prompt, the game's registered
+// uninstaller, or the store/Windows page for Epic and Xbox); every route asks
+// the user again. We then watch for the files to go and refresh the library.
+const UNINSTALL_WATCH_MS = 15 * 60 * 1000;
+const uninstallWatch = new Map(); // id → { name, path, until }
+let uninstallTimer = 0;
+
+async function uninstallGame(game) {
+  if (!isTauri) { toast("Uninstalling needs the desktop app"); return; }
+  let plan;
+  try {
+    plan = await invoke("uninstall_plan", { game });
+  } catch (e) {
+    toast("Couldn't check how to uninstall: " + e);
+    return;
+  }
+  const name = game.name;
+  let question;
+  let started;
+  switch (plan.kind) {
+    case "steam":
+      question = `Uninstall "${name}"?\n\nSteam will ask you to confirm, then remove the game's files.`;
+      started = "Confirm the uninstall in Steam";
+      break;
+    case "registry":
+      question = `Uninstall "${name}"?\n\nThis runs the uninstaller Windows has registered for "${plan.name || name}". It will ask you to confirm.`;
+      started = "Uninstaller started";
+      break;
+    case "epic":
+      question = `Epic Games doesn't let other apps start an uninstall.\n\nOpen your Epic Games library? Then click the ⋯ on "${name}" and choose Uninstall.`;
+      started = `In Epic Games: ⋯ on ${name} → Uninstall`;
+      break;
+    case "xbox":
+      question = `Xbox games are uninstalled from Windows' Installed apps.\n\nOpen Installed apps? Then find "${name}" and choose Uninstall.`;
+      started = `Find ${name} in Installed apps → Uninstall`;
+      break;
+    default: {
+      const local = game.source === "Custom" ? " There you can also remove it from the library." : "";
+      if (confirm(`No uninstaller was found for "${name}".\n\nOpen its folder so you can delete it yourself? Once the files are gone it moves to Uninstalled.${local}`)) {
+        openGameFolder(game);
+      }
+      return;
+    }
+  }
+  if (!confirm(question)) return;
+  try {
+    await invoke("uninstall_game", { game });
+  } catch (e) {
+    toast(String(e));
+    return;
+  }
+  toast(started);
+  watchUninstall(game);
+}
+
+function watchUninstall(game) {
+  const path = installProbe(game);
+  if (!path) return;
+  uninstallWatch.set(game.id, { name: game.name, path, until: Date.now() + UNINSTALL_WATCH_MS });
+  if (!uninstallTimer) uninstallTimer = setTimeout(pollUninstalls, 5000);
+}
+
+// Every 5 s while an uninstall may be running: once a game's files are gone,
+// rescan so it leaves the library (or shows as owned on its store's page).
+async function pollUninstalls() {
+  uninstallTimer = 0;
+  const now = Date.now();
+  for (const [id, w] of uninstallWatch) if (now > w.until) uninstallWatch.delete(id);
+  if (!uninstallWatch.size) return;
+  let missing = new Set();
+  try {
+    missing = new Set(await invoke("missing_paths", { paths: [...uninstallWatch.values()].map((w) => w.path) }));
+  } catch { /* try again next time */ }
+  const done = [...uninstallWatch].filter(([, w]) => missing.has(w.path));
+  if (done.length) {
+    for (const [id] of done) uninstallWatch.delete(id);
+    await scanGames({ quiet: true });
+    toast(done.length === 1 ? `${done[0][1].name} was uninstalled` : `${done.length} games were uninstalled`);
+  }
+  if (uninstallWatch.size) uninstallTimer = setTimeout(pollUninstalls, 5000);
+}
+
 // ── Owned games: install from the store, follow progress ────────────────────
 // Stores that can list owned games and install them (backend store ids).
 const OWNED_STORES = ["steam", "epic"];
@@ -2184,7 +2267,8 @@ function openPanel(game) {
     : `<button class="btn" data-play="${esc(game.id)}">Play</button>
       <button class="btn o" id="fv">${isFav ? "Remove favorite" : "Favorite"}</button>
       <button class="btn o" id="pcov">Change cover</button>
-      <button class="btn o" id="phide">${hidden ? "Unhide" : "Hide"}</button>`;
+      <button class="btn o" id="phide">${hidden ? "Unhide" : "Hide"}</button>
+      <button class="btn o" id="puninst">Uninstall…</button>`;
   const note = removed
     ? `<p class="gone-note">This game's files aren't on this PC anymore. If it's on a drive that isn't connected, plug it in and refresh the library.${isLocal ? "" : ` To play it again, reinstall it from ${esc(sourceName(game))}.`}</p>`
     : "";
@@ -2611,6 +2695,7 @@ function openGameMenu(game, anchor) {
     <button data-mi="hide">${hidden ? "Unhide game" : "Hide game"}</button>
     <button data-mi="folder">${isLocal ? "Open game folder" : "Open install folder"}</button>
     <button data-mi="details">View details</button>
+    <button data-mi="uninstall" class="danger">Uninstall…</button>
     ${isLocal ? `<button data-mi="remove" class="danger">Remove from library</button>` : ""}
   `;
   menuEl.style.left = "-9999px";
@@ -2652,6 +2737,7 @@ function handleMenuAction(action, game) {
     case "folder": openGameFolder(game); break;
     case "details": openPanel(game); break;
     case "remove": removeCustomGame(game); break;
+    case "uninstall": uninstallGame(game); break;
   }
 }
 
@@ -3129,6 +3215,7 @@ function setupEventListeners() {
     if (e.target.id === "fv" && selectedGame) { toggleFavorite(selectedGame.id); openPanel(selectedGame); return; }
     if (e.target.id === "pcov" && selectedGame) { openCoverDialog(selectedGame); return; }
     if (e.target.id === "pstore" && selectedGame) { openStorePage(selectedGame); return; }
+    if (e.target.id === "puninst" && selectedGame) { uninstallGame(selectedGame); return; }
     if (e.target.id === "premove" && selectedGame) { const g = selectedGame; closePanel(); removeCustomGame(g); return; }
     if (e.target.id === "phide" && selectedGame) { toggleHidden(selectedGame.id); openPanel(selectedGame); return; }
 

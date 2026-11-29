@@ -39,6 +39,8 @@ pub fn run() {
             commands::store_install_status,
             commands::open_game_folder,
             commands::missing_paths,
+            commands::uninstall_plan,
+            commands::uninstall_game,
             commands::search_steam_covers,
             commands::search_steamgriddb_covers,
             commands::browse_store,
