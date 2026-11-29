@@ -541,6 +541,9 @@ Open DevTools (F12) → Console to see:
   - The Release filter is disabled on Upcoming.
   - Clicking a tag in the panel added it as a filter.
 
+## Release 0.6.0 (Nov 29, 2026)
+Phases 12 to 12.5 below: removed games move to Uninstalled, a Library refresh button, artwork search in the cover dialog, Uninstall from the Library, Riot Games detection, and the Free games page. The README, TECHNICAL.md and the privacy policy are updated to match.
+
 ## Phase 12 — Removed Games Move to Uninstalled, Library Refresh (Nov 29, 2026)
 - A game whose folder was deleted (or left empty) no longer looks installed. It only appears under **Uninstalled** (and Hidden): faded cover, "not on this PC", no Play. Its panel explains why and offers Store page, or Remove from library for local games. Before, it sat in All games with a Play button that failed.
 - The "Hide games I've removed" setting is gone. Hiding removed games is now always on.

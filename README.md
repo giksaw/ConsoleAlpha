@@ -24,12 +24,24 @@
 ### 📚 Every game you own, in one library
 Game Console Alpha finds the games already installed on your PC. You don't need to sign in to anything. It works with:
 
-**Steam · Epic Games · GOG Galaxy · Battle.net · Ubisoft Connect · EA App · Xbox · Amazon Games · itch.io · Rockstar Games**
+**Steam · Epic Games · GOG Galaxy · Battle.net · Ubisoft Connect · EA App · Xbox · Amazon Games · itch.io · Rockstar Games · Riot Games (VALORANT, League of Legends)**
 
 Got a game from somewhere else? Add it yourself in a couple of clicks, or tell the app which folder you keep games in and it will offer new ones as they appear.
 
-### ⬇️ Install games you already bought
+Deleted a game? It moves to **Uninstalled** instead of pretending it's still there. Click the **↻** button to refresh your library any time.
+
+### ⬇️ Install and uninstall games
 The Steam and Epic Games pages also show the games you own but haven't installed. Click **Install**, and that store's installer opens. You can watch the download's progress and speed right on the game's card.
+
+To remove a game, choose **Uninstall…** from its menu. The app hands it to the game's own uninstaller (or Steam), so nothing is deleted without you confirming it there.
+
+### 🎁 Free games
+The **Free games** page shows what you can grab for free right now:
+
+- **Epic Games' weekly giveaways**, with when each one ends, and **next week's** free games
+- Paid games that are **100% off** for a limited time on Steam, GOG, Humble and other stores
+
+The sidebar shows how many games are free to claim right now.
 
 ### 🔥 Discover what's popular
 The **Trending** page shows what's hot on Steam right now, with prices in your own currency:
@@ -48,11 +60,11 @@ The **Trending** page shows what's hot on Steam right now, with prices in your o
 Press **Start** on your controller and the app switches to a big-screen **controller mode**. Browse with the stick and press **A** to play.
 
 ### 🎨 Make it yours
-- Pick your own **cover art**, or let the app find it for you
+- Pick your own **cover art**: search for it right in the app, or let the app find it for you
 - Mark **favorites**, and hide games you don't want to see (you can always bring them back)
 - Sort games into **Backlog / Playing / Finished**
 - **Grid or list** view, search, and a **Recently played** list
-- Right-click any game to play it, install it, open its store page or folder, change its cover, favorite it or hide it
+- Right-click any game to play it, install or uninstall it, open its store page or folder, change its cover, favorite it or hide it
 
 ### 🔒 Private by design
 No account and no ads, and nothing about you is collected. Your library stays on your PC. Read the [privacy policy](https://giksaw.github.io/ConsoleAlpha/privacy-policy.html).

@@ -51,8 +51,13 @@ Each launcher has a scanner in `src-tauri/src/scanners/`. They read local files 
 | Amazon Games    | Uninstall entries run by `Amazon Game Remover.exe -p <id>`          | `amazon-games://play/<id>`         |
 | itch.io         | `%APPDATA%\itch\apps\*\.itch\receipt.json.gz`                       | The game's executable              |
 | Rockstar Games  | Uninstall entries run by `Rockstar Games\Launcher\uninstall.exe`    | The game's executable              |
+| Riot Games      | Uninstall entries run by `RiotClientServices.exe --uninstall-product=…` (fallback: `%ProgramData%\Riot Games\Metadata\*\*.product_settings.yaml`) | `RiotClientServices.exe --launch-product=<p> --launch-patchline=<l>` |
 
 `services/aggregator.rs` merges the results. When two stores report the same install folder (for example, an EA game bought on Steam), the game is listed once, under the store scanned first.
+
+**Removed games:** after a scan, a game counts as installed only if its folder exists and isn't empty (`scanners::common::install_present`). Local games are checked by their executable. `missing_paths` re-checks the disk without a full scan: on startup, when the window regains focus (at most every 30 s), and from the Library's ↻ button. Removed games are shown only under Uninstalled.
+
+**Uninstalling** (`services/uninstall.rs`): Steam uses `steam://uninstall/<id>`. Other games use the registry Uninstall entry whose InstallLocation is the game's folder, or whose uninstaller sits directly in it; it is started with `ShellExecuteW` so UAC can prompt. Epic and Xbox have no uninstall link, so the app opens the Epic library or `ms-settings:appsfeatures`. The app never deletes files itself.
 
 **Game folders** (`services/game_folders.rs`): the user picks folders such as `D:\Games`. Each subfolder that isn't in the library yet is offered as a new game, once. Answers are remembered in `game_folders.json`.
 
@@ -69,6 +74,15 @@ Both of these are read from the launcher's own local files. No login and no Web 
   - Names and art come from `catcache.bin`, which also lists games the user doesn't own, so it is only used to describe owned ones.
 
 Clicking **Install** opens the store's own install dialog through its URI scheme. The download runs in that launcher.
+
+### Free games page
+
+`services/free_games.rs`, cached for 30 minutes:
+
+| Data                         | Endpoint                                                                 |
+| ---------------------------- | ------------------------------------------------------------------------ |
+| Epic giveaways (now, next)   | `store-site-backend-static.ak.epicgames.com/freeGamesPromotions` (user's region). An offer with `discountPercentage: 0` is free. |
+| 100% off in other stores     | `cheapshark.com/api/1.0/deals?upperPrice=0`, keeping deals with a normal price above 0; Epic's own are skipped. Links go through CheapShark's redirect. |
 
 ### Trending page
 
