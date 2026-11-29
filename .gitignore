@@ -23,3 +23,6 @@ npm-debug.log*
 
 # Personal notes / issue list (local only)
 NOTES.md
+
+# Claude Code local config
+.claude/
