@@ -565,6 +565,14 @@ Open DevTools (F12) → Console to see:
 - New `uninstall_plan(game)` / `uninstall_game(game)` commands in `services/uninstall.rs`. The backend looks up the uninstaller from the game's folder, so the page never passes a command line to run.
 - After an uninstall starts, the game's folder is checked every 5 s (for up to 15 minutes). Once it's gone the library rescans and a toast confirms; Steam and Epic games then show as owned, with Install, on their store's page.
 
+## Phase 12.3 — Riot Games (VALORANT, League of Legends) (Nov 29, 2026)
+- New **Riot Games** source (`scanners/riot.rs`, store id `riot`, `GameSource::Riot`). It's on by default and listed under Stores & launchers.
+- Games come from the Riot Client's entries in Windows' Uninstall list (`RiotClientServices.exe --uninstall-product=valorant --uninstall-patchline=live`), with the client's own `Metadata\<product>.<patchline>\*.product_settings.yaml` as a fallback. The Riot Client itself is skipped.
+- Launching goes through the Riot Client (`RiotClientServices.exe --launch-product=valorant --launch-patchline=live`), as Riot's own shortcuts do. Login, patching and Vanguard work as normal.
+- Uninstall (Phase 12.2) finds Riot's registered uninstaller for each game.
+- `split_command` moved to `scanners/common.rs` for both modules.
+- Verified on a real install: the ignored `live_riot` test found `riot_valorant | VALORANT | C:\Riot Games\VALORANT\live` with the right launch command. Launching wasn't tried, because it starts the Riot Client and Vanguard.
+
 ---
 
 ## Known Issues

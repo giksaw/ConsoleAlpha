@@ -96,6 +96,7 @@ const STORE_CATALOG = [
   { id: "amazon", name: "Amazon Games", source: "Amazon", supported: true },
   { id: "itch", name: "itch.io", source: "itch.io", supported: true },
   { id: "rockstar", name: "Rockstar Games", source: "Rockstar", supported: true },
+  { id: "riot", name: "Riot Games", source: "Riot", supported: true },
 ];
 
 // How to show where a game came from ("Battle.net", not the raw "BattleNet").

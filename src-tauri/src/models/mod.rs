@@ -50,6 +50,7 @@ pub enum GameSource {
     #[serde(rename = "itch.io")]
     Itch,
     Rockstar,
+    Riot,
     Custom,
 }
 
@@ -66,6 +67,7 @@ impl GameSource {
             GameSource::Amazon => "Amazon Games",
             GameSource::Itch => "itch.io",
             GameSource::Rockstar => "Rockstar Games",
+            GameSource::Riot => "Riot Games",
             GameSource::Custom => "Custom",
         }
     }
@@ -75,4 +77,5 @@ impl GameSource {
 /// when two report the same install folder (e.g. an EA game bought on Steam).
 pub const ALL_STORES: &[&str] = &[
     "steam", "epic", "gog", "battlenet", "ubisoft", "ea", "xbox", "amazon", "itch", "rockstar",
+    "riot",
 ];

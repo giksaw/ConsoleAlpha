@@ -5,6 +5,7 @@ pub mod ea;
 pub mod epic;
 pub mod gog;
 pub mod itch;
+pub mod riot;
 pub mod rockstar;
 pub mod steam;
 pub mod ubisoft;

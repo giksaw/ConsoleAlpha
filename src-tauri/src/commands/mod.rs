@@ -692,5 +692,24 @@ pub fn detect_stores() -> Vec<DetectedStore> {
         path: rockstar,
     });
 
+    // Riot Client (VALORANT, League of Legends): it records itself in ProgramData.
+    let riot = {
+        let data = format!("{}\\Riot Games", program_data);
+        let default_dir = "C:\\Riot Games\\Riot Client".to_string();
+        if dir_exists(&default_dir) {
+            Some(default_dir)
+        } else if std::path::Path::new(&format!("{}\\RiotClientInstalls.json", data)).is_file() {
+            Some(data)
+        } else {
+            None
+        }
+    };
+    stores.push(DetectedStore {
+        id: "riot".into(),
+        name: "Riot Games".into(),
+        installed: riot.is_some(),
+        path: riot,
+    });
+
     stores
 }

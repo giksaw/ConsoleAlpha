@@ -92,6 +92,30 @@ pub fn flag_value(command: &str, flag: &str) -> Option<String> {
     None
 }
 
+/// Split a command line (an UninstallString, say) into program and arguments:
+/// `"C:\G\unins000.exe" /SILENT` → (`C:\G\unins000.exe`, `/SILENT`),
+/// `C:\Program Files\X\uninstall.exe -x` → up to `.exe`,
+/// `MsiExec.exe /X{GUID}` → (`MsiExec.exe`, `/X{GUID}`).
+pub fn split_command(command: &str) -> Option<(String, String)> {
+    let s = command.trim();
+    if s.is_empty() {
+        return None;
+    }
+    if let Some(rest) = s.strip_prefix('"') {
+        let end = rest.find('"')?;
+        return Some((rest[..end].to_string(), rest[end + 1..].trim().to_string()));
+    }
+    // Unquoted: the program ends at ".exe" (it may contain spaces).
+    let lower = s.to_ascii_lowercase();
+    if let Some(i) = lower.find(".exe") {
+        let end = i + 4;
+        return Some((s[..end].to_string(), s[end..].trim().to_string()));
+    }
+    let mut parts = s.splitn(2, char::is_whitespace);
+    let program = parts.next()?.to_string();
+    Some((program, parts.next().unwrap_or("").trim().to_string()))
+}
+
 /// First `attr="…"` on the first `<tag …>` element.
 pub fn xml_attr(xml: &str, tag: &str, attr: &str) -> Option<String> {
     let open = format!("<{}", tag);

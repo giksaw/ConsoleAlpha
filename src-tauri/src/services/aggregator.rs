@@ -1,7 +1,7 @@
 use crate::models::{GameEntry, ALL_STORES};
 use crate::scanners::{
     amazon::AmazonScanner, battlenet::BattleNetScanner, ea::EaScanner, epic::EpicScanner,
-    gog::GogScanner, itch::ItchScanner, rockstar::RockstarScanner, steam::SteamScanner,
+    gog::GogScanner, itch::ItchScanner, riot::RiotScanner, rockstar::RockstarScanner, steam::SteamScanner,
     common::install_present, ubisoft::UbisoftScanner, xbox::XboxScanner, PlatformScanner,
 };
 use std::collections::HashSet;
@@ -49,6 +49,7 @@ impl LibraryAggregator {
             "amazon" => Box::new(AmazonScanner),
             "itch" => Box::new(ItchScanner),
             "rockstar" => Box::new(RockstarScanner),
+            "riot" => Box::new(RiotScanner),
             _ => return Vec::new(),
         };
 

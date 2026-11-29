@@ -7,7 +7,7 @@
 //! Xbox), the store's library / Windows' Installed apps page.
 
 use crate::models::{GameEntry, GameSource};
-use crate::scanners::common::{uninstall_entries, UninstallEntry};
+use crate::scanners::common::{split_command, uninstall_entries, UninstallEntry};
 use crate::services::aggregator::path_key;
 use crate::services::launcher::shell_open;
 use serde::Serialize;
@@ -106,30 +106,6 @@ fn registry_entry_for(install_path: &str, entries: &[UninstallEntry]) -> Option<
             })
         })
         .cloned()
-}
-
-/// Split an UninstallString into program and arguments:
-/// `"C:\G\unins000.exe" /SILENT` → (`C:\G\unins000.exe`, `/SILENT`),
-/// `C:\Program Files\X\uninstall.exe -x` → up to `.exe`,
-/// `MsiExec.exe /X{GUID}` → (`MsiExec.exe`, `/X{GUID}`).
-fn split_command(command: &str) -> Option<(String, String)> {
-    let s = command.trim();
-    if s.is_empty() {
-        return None;
-    }
-    if let Some(rest) = s.strip_prefix('"') {
-        let end = rest.find('"')?;
-        return Some((rest[..end].to_string(), rest[end + 1..].trim().to_string()));
-    }
-    // Unquoted: the program ends at ".exe" (it may contain spaces).
-    let lower = s.to_ascii_lowercase();
-    if let Some(i) = lower.find(".exe") {
-        let end = i + 4;
-        return Some((s[..end].to_string(), s[end..].trim().to_string()));
-    }
-    let mut parts = s.splitn(2, char::is_whitespace);
-    let program = parts.next()?.to_string();
-    Some((program, parts.next().unwrap_or("").trim().to_string()))
 }
 
 /// Run a program the way Explorer would, so an uninstaller that needs admin
