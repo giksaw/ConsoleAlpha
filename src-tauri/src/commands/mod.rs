@@ -248,60 +248,72 @@ pub async fn check_torrent_availability(name: String) -> Result<TorrentCheck, St
 /// Look up cover art for a game by name using the public Steam store search.
 ///
 /// Many Epic/GOG/custom titles are also sold on Steam, so a name match gives
-/// us high-quality `library_600x900` capsule art. Only entries whose portrait
-/// art actually exists on the CDN are returned, otherwise the caller would be
-/// handed broken image URLs (DLC pages, demos and delisted apps have none).
+/// us high-quality 600x900 portrait art. The art's URL comes from each app's
+/// asset list (newer games use hashed file names the old fixed URL misses);
+/// apps without portrait art (DLC, soundtracks) are left out.
 #[tauri::command]
 pub async fn search_steam_covers(name: String) -> Result<Vec<CoverSuggestion>, String> {
     let trimmed = name.trim();
     if trimmed.is_empty() {
         return Ok(Vec::new());
     }
-
+    let client = http_client()?;
     let url = format!(
         "https://store.steampowered.com/api/storesearch/?term={}&cc=us&l=en",
         encode_query(trimmed)
     );
-
-    let client = http_client()?;
-
     let response = client
         .get(&url)
         .send()
         .await
         .map_err(|e| format!("Steam search failed: {}", e))?;
-
     if !response.status().is_success() {
         return Err(format!("Steam search failed with status {}", response.status()));
     }
-
     let json: serde_json::Value = response
         .json()
         .await
         .map_err(|e| format!("Invalid Steam response: {}", e))?;
 
-    let mut candidates: Vec<(u64, String)> = Vec::new();
+    let mut titles: Vec<(u64, String)> = Vec::new();
     if let Some(items) = json.get("items").and_then(|v| v.as_array()) {
-        for item in items.iter().take(5) {
-            let id = match item.get("id").and_then(|v| v.as_u64()) {
-                Some(id) => id,
-                None => continue,
-            };
-            let title = item
-                .get("name")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            candidates.push((id, title));
+        for item in items.iter().take(10) {
+            let Some(id) = item.get("id").and_then(|v| v.as_u64()) else { continue };
+            let title = item.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            titles.push((id, title));
         }
     }
-    if candidates.is_empty() {
+    if titles.is_empty() {
         return Ok(Vec::new());
     }
 
-    // Check the portrait art for each candidate in parallel.
+    let ids: Vec<u64> = titles.iter().map(|(id, _)| *id).collect();
+    match trending::portrait_covers(&client, &ids).await {
+        Ok(covers) => Ok(covers
+            .into_iter()
+            .map(|(id, item_name, cover)| {
+                // The search's title is the one the user saw on the store.
+                let name = titles
+                    .iter()
+                    .find(|(t, _)| *t == id)
+                    .map(|(_, n)| n.clone())
+                    .filter(|n| !n.is_empty())
+                    .unwrap_or(item_name);
+                CoverSuggestion { id, name, cover }
+            })
+            .collect()),
+        // The item API is down: fall back to the classic art URL, checked first.
+        Err(_) => legacy_steam_covers(&client, titles).await,
+    }
+}
+
+/// The pre-2024 fixed art URL for each app, keeping only those that exist.
+async fn legacy_steam_covers(
+    client: &reqwest::Client,
+    candidates: Vec<(u64, String)>,
+) -> Result<Vec<CoverSuggestion>, String> {
     let mut handles = Vec::new();
-    for (index, (id, title)) in candidates.into_iter().enumerate() {
+    for (index, (id, title)) in candidates.into_iter().take(5).enumerate() {
         let client = client.clone();
         handles.push(tauri::async_runtime::spawn(async move {
             let cover = format!(
@@ -315,7 +327,6 @@ pub async fn search_steam_covers(name: String) -> Result<Vec<CoverSuggestion>, S
             (index, id, title, cover, has_art)
         }));
     }
-
     let mut found: Vec<(usize, CoverSuggestion)> = Vec::new();
     for handle in handles {
         if let Ok((index, id, title, cover, true)) = handle.await {
@@ -323,7 +334,6 @@ pub async fn search_steam_covers(name: String) -> Result<Vec<CoverSuggestion>, S
         }
     }
     found.sort_by_key(|(index, _)| *index);
-
     Ok(found.into_iter().map(|(_, suggestion)| suggestion).collect())
 }
 
@@ -402,7 +412,7 @@ pub async fn search_steamgriddb_covers(
     for handle in handles {
         let Ok((title, grids)) = handle.await else { continue };
         // A bad key fails every request the same way; report it once.
-        for grid in grids?.iter().take(4) {
+        for grid in grids?.iter().take(6) {
             let (Some(id), Some(url)) = (
                 grid.get("id").and_then(|v| v.as_u64()),
                 grid.get("url").and_then(|v| v.as_str()),

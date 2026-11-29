@@ -959,6 +959,82 @@ dt {
   font-size: 18px;
 }
 
+/* Cover dialog: wider, preview beside the search, results below */
+#covdlg {
+  width: min(680px, 94vw);
+  max-height: 92vh;
+  overflow: auto;
+}
+
+.covtop {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 18px;
+  margin-top: 16px;
+  align-items: start;
+}
+
+.covtop .covprev {
+  margin-top: 0;
+  height: 225px;
+}
+
+.covtop .covprev img {
+  max-height: 225px;
+}
+
+.covtop .covprev .cv {
+  width: 130px;
+}
+
+.covside {
+  min-width: 0;
+}
+
+.covhint {
+  display: block;
+  margin: 6px 0 0;
+  color: var(--mute);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.covsug {
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  max-height: 340px;
+  overflow: auto;
+  margin-top: 16px;
+  padding-right: 2px;
+}
+
+.sug .sc .src {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.66);
+  padding: 1px 5px;
+  border-radius: 2px;
+}
+
+#cov-more:empty {
+  display: none;
+}
+
+#cov-more {
+  margin-top: 12px;
+}
+
+@media (max-width: 520px) {
+  .covtop {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Artwork suggestions (add-game + cover dialogs) */
 .sug {
   display: grid;

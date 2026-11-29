@@ -549,6 +549,13 @@ Open DevTools (F12) → Console to see:
 - New refresh button (↻) on the Library top bar. It rescans every store and re-checks local games while the library stays on screen, then reports what changed ("2 moved to Uninstalled"). The disk is also re-checked at startup and when the window regains focus (at most every 30 s).
 - Trending no longer marks a Steam game whose files are gone as "Installed".
 
+## Phase 12.1 — Artwork Search in the Cover Dialog (Nov 29, 2026)
+- The cover dialog has its own **Search artwork** box. It opens pre-filled with the game's name and searches right away; edit the text and press Enter to search again (a shorter name, the original title, a sequel). Results come from Steam and, with a key, SteamGridDB, and each tile is labelled by source. The dialog is wider, with the preview beside the search.
+- If no SteamGridDB key is set, or the key was rejected, the dialog offers a key field right there. Saving it searches again at once, with no trip to Settings.
+- Steam art is now found through the item API's asset list (`trending::portrait_covers`), up to 10 matches. Newer Steam games keep their art under hashed file names, which the old fixed `library_600x900.jpg` URL missed. The old URL plus HEAD check remains as a fallback if the item API is down. Automatic covers for Epic, GOG and local games use the same search, so they benefit too.
+- SteamGridDB returns up to 6 covers per matching game (was 4). Steam and SteamGridDB are searched at the same time.
+- "Search the web" is now "Google Images" and searches for what's in the search box. A web image search inside the app was tried and dropped: Bing's results without an API key were full of spam, including explicit results for plain game names.
+
 ---
 
 ## Known Issues

@@ -290,21 +290,28 @@ function forgetAutoCovers() {
 
 // Artwork candidates for a name: Steam first, then SteamGridDB if a key is set.
 // Returns { results, error } — error is set only when every source failed.
+// Each result is tagged with `src` ("Steam" / "SteamGridDB"). Both sources are
+// asked at the same time.
 async function searchArtwork(name) {
   const results = [];
   const errors = [];
-  try {
-    results.push(...(await invoke("search_steam_covers", { name }) || []));
-  } catch (e) { errors.push(String(e)); }
   const apiKey = (settings.sgdb_key || "").trim();
-  if (apiKey) {
-    try {
-      results.push(...(await invoke("search_steamgriddb_covers", { name, apiKey }) || []));
-    } catch (e) { errors.push(String(e)); }
+  const [steam, sgdb] = await Promise.allSettled([
+    invoke("search_steam_covers", { name }),
+    apiKey ? invoke("search_steamgriddb_covers", { name, apiKey }) : Promise.resolve([]),
+  ]);
+  for (const [res, src] of [[steam, "Steam"], [sgdb, "SteamGridDB"]]) {
+    if (res.status === "fulfilled") results.push(...(res.value || []).map((r) => ({ ...r, src })));
+    else errors.push(String(res.reason));
   }
   const seen = new Set();
   const unique = results.filter((r) => r && r.cover && !seen.has(r.cover) && seen.add(r.cover));
-  return { results: unique, error: unique.length ? null : (errors[0] || null) };
+  return {
+    results: unique,
+    error: unique.length ? null : (errors[0] || null),
+    // Shown even when Steam found something, so a bad key doesn't go unnoticed.
+    sgdbError: sgdb.status === "rejected" ? String(sgdb.reason) : null,
+  };
 }
 
 function needsCoverLookup(game) {
@@ -2662,11 +2669,14 @@ function openCoverDialog(game) {
   coverPending = { value: null };
   const cur = coverOverrides.get(game.id) || "";
   $("#cov-url").value = /^https?:/i.test(cur) ? cur : "";
-  const box = $("#cov-sug");
-  if (box) box.innerHTML = "";
+  $("#cov-q").value = game.name || "";
+  $("#cov-sug").innerHTML = "";
+  $("#cov-more").innerHTML = "";
   renderCoverPreview();
   covDlgEl.classList.add("on");
   scrimEl.classList.add("on");
+  // Start with results for the game's own name; the user can refine the search.
+  suggestCoverForCurrent();
 }
 
 function closeCoverDialog() {
@@ -2743,7 +2753,8 @@ function resetCover() {
 
 function searchCoverFor(game) {
   if (!game) return;
-  const q = encodeURIComponent(`${game.name} cover art`);
+  const name = ($("#cov-q")?.value || "").trim() || game.name;
+  const q = encodeURIComponent(`${name} cover art`);
   openExternal(`https://www.google.com/search?tbm=isch&q=${q}`);
 }
 
@@ -2760,25 +2771,58 @@ function artworkEmptyMessage(error) {
   return "No matching artwork found — paste an image URL instead.";
 }
 
+// Search artwork for whatever is in the dialog's search box (the game's name
+// to begin with) and show the results to pick from. A newer search wins over
+// one still running.
+let coverSearchSeq = 0;
 async function suggestCoverForCurrent() {
   if (!coverGame) return;
   const box = $("#cov-sug");
-  if (!box) return;
+  const more = $("#cov-more");
+  if (!box || !more) return;
+  more.innerHTML = "";
   if (!isTauri) {
     box.innerHTML = `<span class="sug-msg">Artwork search needs the desktop app — paste an image URL instead.</span>`;
     return;
   }
-  box.innerHTML = `<span class="sug-msg">Searching for artwork…</span>`;
-  const { results, error } = await searchArtwork(coverGame.name);
-  if (!results.length) {
-    box.innerHTML = `<span class="sug-msg">${artworkEmptyMessage(error)}</span>`;
-    return;
+  const query = ($("#cov-q")?.value || "").trim() || coverGame.name;
+  const seq = ++coverSearchSeq;
+  box.innerHTML = `<span class="sug-msg">Searching for “${esc(query)}”…</span>`;
+  const { results, error, sgdbError } = await searchArtwork(query);
+  if (seq !== coverSearchSeq || !coverGame) return;
+
+  const picked = ($("#cov-url")?.value || "").trim();
+  box.innerHTML = results.length
+    ? results.map((r) => `
+      <button type="button" class="sc ${picked === r.cover ? "on" : ""}" data-covart="${esc(r.cover)}" title="${esc(r.name)} (${esc(r.src)})">
+        <img src="${esc(r.cover)}" alt="${esc(r.name)}" loading="lazy">
+        <em class="src">${r.src === "SteamGridDB" ? "SGDB" : esc(r.src)}</em>
+        <span>${esc(r.name)}</span>
+      </button>`).join("")
+    : `<span class="sug-msg">${artworkEmptyMessage(error)}</span>`;
+
+  // Point to more artwork: a key to add, or one that was rejected.
+  if (sgdbError && /api key/i.test(sgdbError)) {
+    more.innerHTML = `<p class="covhint">SteamGridDB rejected your API key. Paste a new one:</p>${sgdbKeyForm()}`;
+  } else if (!(settings.sgdb_key || "").trim()) {
+    more.innerHTML = `<p class="covhint">Want more choices? SteamGridDB has fan-made covers for almost every game, including ones not on Steam. Add a free key (<a href="#" id="cov-sgdb-link">get one</a>):</p>${sgdbKeyForm()}`;
   }
-  box.innerHTML = results.map((r) => `
-    <button type="button" class="sc" data-covart="${esc(r.cover)}" title="${esc(r.name)}">
-      <img src="${esc(r.cover)}" alt="${esc(r.name)}" loading="lazy">
-      <span>${esc(r.name)}</span>
-    </button>`).join("");
+}
+
+function sgdbKeyForm() {
+  return `<div class="fld" style="margin-top:6px"><div class="in"><input id="cov-sgdb" type="password" autocomplete="off" spellcheck="false" placeholder="SteamGridDB API key"><button class="btn o" id="cov-sgdb-save">Save key</button></div></div>`;
+}
+
+// Save a SteamGridDB key from the cover dialog and search again with it.
+function saveSgdbKeyFromCoverDialog() {
+  const key = ($("#cov-sgdb")?.value || "").trim();
+  if (!key) { toast("Paste your SteamGridDB API key first"); return; }
+  settings.sgdb_key = key;
+  saveSettings();
+  // Automatic covers may improve with the new source too.
+  forgetAutoCovers();
+  toast("SteamGridDB key saved");
+  suggestCoverForCurrent();
 }
 
 // ── Controller mode ──────────────────────────────────────────────────────────
@@ -3092,6 +3136,12 @@ function setupEventListeners() {
     if (e.target.id === "cov-file") { $("#cov-input").click(); return; }
     if (e.target.id === "cov-search") { searchCoverFor(coverGame); return; }
     if (e.target.id === "cov-find") { suggestCoverForCurrent(); return; }
+    if (e.target.id === "cov-sgdb-save") { saveSgdbKeyFromCoverDialog(); return; }
+    if (e.target.id === "cov-sgdb-link") {
+      e.preventDefault();
+      openExternal("https://www.steamgriddb.com/profile/preferences/api");
+      return;
+    }
     if (e.target.id === "cov-reset") { resetCover(); return; }
     if (e.target.id === "cov-save") { saveCover(); return; }
 
@@ -3178,6 +3228,15 @@ function setupEventListeners() {
       covInput.value = "";
     });
   }
+
+  // Cover dialog: Enter searches, or saves the SteamGridDB key
+  const covQ = $("#cov-q");
+  if (covQ) covQ.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); suggestCoverForCurrent(); }
+  });
+  covDlgEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.id === "cov-sgdb") { e.preventDefault(); saveSgdbKeyFromCoverDialog(); }
+  });
 
   // Cover URL live preview
   const covUrl = $("#cov-url");

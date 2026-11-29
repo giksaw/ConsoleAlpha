@@ -799,6 +799,43 @@ fn str_at<'a>(item: &'a Value, path: &str) -> Option<&'a str> {
     item.pointer(path).and_then(|v| v.as_str()).filter(|s| !s.is_empty())
 }
 
+/// Portrait (600x900) library art for these app ids, as `(app id, name, url)`
+/// in the given order. Apps without portrait art (most DLC, old or delisted
+/// apps) are left out. The URL comes from the app's own asset list, so newer
+/// games with hashed file names are found too.
+pub async fn portrait_covers(
+    client: &reqwest::Client,
+    ids: &[u64],
+) -> Result<Vec<(u64, String, String)>, String> {
+    let mut out = Vec::new();
+    for chunk in ids.chunks(ITEMS_PER_CALL) {
+        let input = json!({
+            "ids": chunk.iter().map(|id| json!({ "appid": id })).collect::<Vec<_>>(),
+            "context": { "language": "english", "country_code": "US" },
+            "data_request": { "include_assets": true },
+        });
+        let url = format!(
+            "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json={}",
+            encode_query(&input.to_string())
+        );
+        let json = get_json(client, &url).await?;
+        if let Some(list) = json.pointer("/response/store_items").and_then(|v| v.as_array()) {
+            out.extend(list.iter().filter_map(portrait_cover));
+        }
+    }
+    let order: HashMap<u64, usize> = ids.iter().enumerate().map(|(i, id)| (*id, i)).collect();
+    out.sort_by_key(|(id, _, _)| order.get(id).copied().unwrap_or(usize::MAX));
+    Ok(out)
+}
+
+fn portrait_cover(item: &Value) -> Option<(u64, String, String)> {
+    let app_id = item.get("appid").and_then(|v| v.as_u64())?;
+    let name = str_at(item, "/name").unwrap_or("").trim().to_string();
+    let format = str_at(item, "/assets/asset_url_format")?;
+    let file = str_at(item, "/assets/library_capsule")?;
+    Some((app_id, name, format!("{}{}", ASSET_BASE, format.replace("${FILENAME}", file))))
+}
+
 /// Cover URLs, best first. Asset file names are often hashed
 /// (`b727…/library_capsule.jpg`), so they're built from the item's own
 /// `asset_url_format` rather than guessed.
@@ -818,6 +855,29 @@ fn asset_urls(item: &Value) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn portrait_cover_uses_the_hashed_asset_path() {
+        let item = json!({
+            "appid": 3240220,
+            "name": "Grand Theft Auto V Enhanced",
+            "assets": {
+                "asset_url_format": "steam/apps/3240220/${FILENAME}?t=1741091880",
+                "library_capsule": "394239e5/library_600x900.jpg"
+            }
+        });
+        assert_eq!(
+            portrait_cover(&item),
+            Some((
+                3240220,
+                "Grand Theft Auto V Enhanced".to_string(),
+                "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3240220/394239e5/library_600x900.jpg?t=1741091880".to_string()
+            ))
+        );
+        // No portrait art (a soundtrack, say): nothing to offer.
+        let dlc = json!({ "appid": 1, "assets": { "asset_url_format": "steam/apps/1/${FILENAME}", "header": "header.jpg" } });
+        assert_eq!(portrait_cover(&dlc), None);
+    }
 
     #[test]
     fn app_ids_come_from_result_rows() {

@@ -24,15 +24,22 @@
   <div class="menu" id="menu" role="menu" aria-label="Game options"></div>
 
   <div class="dlg" id="covdlg" role="dialog" aria-label="Set cover art">
-    <h3>Cover art</h3><span style="color:var(--mute)">Use a local image file, paste a URL, or pick a suggestion.</span>
-    <div class="covprev" id="cov-prev"></div>
-    <label class="fld">Image URL<div class="in"><input id="cov-url" placeholder="https://example.com/cover.jpg"><button class="btn o" id="cov-find">Find artwork</button></div></label>
-    <div class="sug" id="cov-sug"></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
-      <button class="btn o" id="cov-file">Choose file…</button>
-      <button class="btn o" id="cov-search">Search the web</button>
-      <button class="btn o" id="cov-reset">Reset to default</button>
+    <h3>Cover art</h3><span style="color:var(--mute)">Search for artwork and pick one, or use your own image.</span>
+    <div class="covtop">
+      <div class="covprev" id="cov-prev"></div>
+      <div class="covside">
+        <label class="fld" style="margin-top:0">Search artwork<div class="in"><input id="cov-q" type="search" placeholder="Game name" autocomplete="off" spellcheck="false"><button class="btn o" id="cov-find">Search</button></div></label>
+        <span class="covhint">Searches Steam, and SteamGridDB when you've added a key. Try a shorter or different name if nothing fits.</span>
+        <label class="fld">Image URL<div class="in"><input id="cov-url" placeholder="https://example.com/cover.jpg"></div></label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+          <button class="btn o sm" id="cov-file">Choose file…</button>
+          <button class="btn o sm" id="cov-search" title="Opens Google Images in your browser">Google Images</button>
+          <button class="btn o sm" id="cov-reset">Reset to default</button>
+        </div>
+      </div>
     </div>
+    <div class="sug covsug" id="cov-sug"></div>
+    <div id="cov-more"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:24px"><button class="btn o" id="cov-x">Cancel</button><button class="btn" id="cov-save">Save cover</button></div>
     <input type="file" id="cov-input" accept="image/*" style="display:none">
   </div>
