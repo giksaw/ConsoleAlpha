@@ -195,6 +195,21 @@ pub fn open_game_folder(path: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Which of these install folders / executables are gone from disk (missing,
+/// or an empty folder left behind). A quick check for the Library's refresh,
+/// far cheaper than a full store scan.
+#[tauri::command]
+pub async fn missing_paths(paths: Vec<String>) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        paths
+            .into_iter()
+            .filter(|p| !p.trim().is_empty() && !crate::scanners::common::install_present(p))
+            .collect()
+    })
+    .await
+    .map_err(|e| format!("Install check failed: {}", e))
+}
+
 /// A page of one of the Trending page's tabs ("top_sellers", "new_trending",
 /// "multiplayer", "most_played", "upcoming" or "search" with `query`), with
 /// the filter panel's filters, starting at `start` (0, then the previous

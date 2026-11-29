@@ -299,6 +299,22 @@ pub fn make_entry(
     }
 }
 
+/// Whether something a game needs is still on disk: a file that exists, or a
+/// folder that exists and isn't empty. Deleting a game in Explorer often leaves
+/// an empty folder (or the store's manifest) behind, and that isn't a game.
+/// A folder that exists but can't be listed (Xbox games under WindowsApps)
+/// counts as present: only a folder seen to be empty is "gone".
+pub fn install_present(path: &str) -> bool {
+    let p = Path::new(path.trim());
+    match fs::metadata(p) {
+        Ok(meta) if meta.is_dir() => fs::read_dir(p)
+            .map(|mut entries| entries.next().is_some())
+            .unwrap_or(true),
+        Ok(_) => true,
+        Err(_) => false,
+    }
+}
+
 /// Make an id segment safe and stable: lowercase, alphanumerics and `-._` only.
 pub fn id_part(s: &str) -> String {
     s.trim()
@@ -325,6 +341,24 @@ pub fn read_text(path: &Path) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn install_present_needs_a_file_or_a_non_empty_folder() {
+        let root = std::env::temp_dir().join(format!("gca_present_{}", std::process::id()));
+        let empty = root.join("empty");
+        let full = root.join("full");
+        fs::create_dir_all(&empty).unwrap();
+        fs::create_dir_all(&full).unwrap();
+        let exe = full.join("game.exe");
+        fs::write(&exe, b"x").unwrap();
+
+        assert!(install_present(&full.to_string_lossy()));
+        assert!(install_present(&exe.to_string_lossy()));
+        assert!(!install_present(&empty.to_string_lossy()));
+        assert!(!install_present(&root.join("gone").to_string_lossy()));
+
+        let _ = fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn flag_value_forms() {

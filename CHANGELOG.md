@@ -541,6 +541,14 @@ Open DevTools (F12) → Console to see:
   - The Release filter is disabled on Upcoming.
   - Clicking a tag in the panel added it as a filter.
 
+## Phase 12 — Removed Games Move to Uninstalled, Library Refresh (Nov 29, 2026)
+- A game whose folder was deleted (or left empty) no longer looks installed. It only appears under **Uninstalled** (and Hidden): faded cover, "not on this PC", no Play. Its panel explains why and offers Store page, or Remove from library for local games. Before, it sat in All games with a Play button that failed.
+- The "Hide games I've removed" setting is gone. Hiding removed games is now always on.
+- Backend: after each scan, a store game counts as installed only when its folder exists and isn't empty (`scanners::common::install_present`). A folder that can't be listed (WindowsApps) still counts as installed. New `missing_paths(paths)` command for a quick disk check without a full scan.
+- Local games are checked too, by their executable. A game on an unplugged drive moves to Uninstalled and comes back when the drive does.
+- New refresh button (↻) on the Library top bar. It rescans every store and re-checks local games while the library stays on screen, then reports what changed ("2 moved to Uninstalled"). The disk is also re-checked at startup and when the window regains focus (at most every 30 s).
+- Trending no longer marks a Steam game whose files are gone as "Installed".
+
 ---
 
 ## Known Issues

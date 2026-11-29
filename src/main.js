@@ -24,7 +24,6 @@ let coverPending = { value: null }; // staged cover (data URL) from a picked fil
 let settings = {
   scan_on_startup: true,
   keep_in_tray: false,
-  hide_removed: false,
   show_stores_in_sidebar: true,
   show_owned_games: true, // list owned-but-not-installed games on a store's page
   sgdb_key: "",   // SteamGridDB API key (optional) for artwork of non-Steam games
@@ -460,7 +459,7 @@ function savedSizeFor(game) {
 }
 
 function sizeLabel(game) {
-  if (!isTauri || !game.install_path) return "—";
+  if (!isTauri || !game.install_path || isRemoved(game)) return "—";
   const v = sizes.get(game.id);
   if (typeof v === "number" || v === null) return formatSize(v);
   const saved = savedSizeFor(game);
@@ -469,7 +468,7 @@ function sizeLabel(game) {
 }
 
 function requestSize(game) {
-  if (!isTauri || !game.install_path) return;
+  if (!isTauri || !game.install_path || isRemoved(game)) return;
   if (sizes.has(game.id) || sizeQueue.some((g) => g.id === game.id)) return;
   const saved = savedSizeFor(game);
   if (saved && Date.now() - saved.t < SIZE_MAX_AGE_MS) {
@@ -531,16 +530,18 @@ function ownedGamesFor(filter) {
   return notInstalled.filter((g) => g.source === filter && !hiddenGames.has(g.id));
 }
 
-// Games shown for a given filter. "All games", "Uninstalled" and "Hidden" always
-// show their full set, so a title can never vanish from the library entirely.
-// Explicitly hidden games only appear under the Hidden collection.
+// A game whose files are gone from this PC (deleted, or its drive unplugged).
+function isRemoved(game) {
+  return !game.owned && game.is_installed === false;
+}
+
+// Games shown for a given filter. Games that are no longer on disk only appear
+// under Uninstalled (and Hidden), never next to playable ones; explicitly
+// hidden games only appear under Hidden.
 function getDisplayGames(filter = currentFilter) {
   let games = baseGames();
   if (filter !== "hidden") games = games.filter((g) => !hiddenGames.has(g.id));
-  const alwaysShow = filter === "all" || filter === "uninstalled" || filter === "hidden";
-  if (settings.hide_removed && !alwaysShow) {
-    games = games.filter((g) => g.is_installed !== false);
-  }
+  if (filter !== "uninstalled" && filter !== "hidden") games = games.filter((g) => !isRemoved(g));
   return games;
 }
 
@@ -563,7 +564,7 @@ function matchGame(game, filter) {
     return days <= 7;
   }
   if (filter === "local") return game.source === "Custom";
-  if (filter === "uninstalled") return game.is_installed === false;
+  if (filter === "uninstalled") return isRemoved(game);
   if (filter === "hidden") return hiddenGames.has(game.id);
   return game.source === filter;
 }
@@ -750,9 +751,11 @@ async function scanGames({ quiet = false } = {}) {
     allGames = Array.isArray(result) ? result : [];
     console.log("[SCAN] allGames set to", allGames.length, "games");
     sizes.clear();
+    await checkInstalls();
     await loadOwnedGames();
     renderAll();
     if (!quiet) toast(`Found ${allGames.length} games`);
+    return true;
   } catch (e) {
     console.error("Scan failed:", e);
     if (showProgress) {
@@ -760,7 +763,82 @@ async function scanGames({ quiet = false } = {}) {
     } else {
       toast("Library refresh failed");
     }
+    return false;
   }
+}
+
+// ── Install check: is each game still on disk? ──────────────────────────────
+// The path that proves a game is still here: a local game's executable, a
+// store game's install folder. Only absolute paths count (a URL or a bare
+// command can't be checked).
+function installProbe(game) {
+  const raw = game.source === "Custom" ? (game.executable_path || game.install_path) : game.install_path;
+  const p = String(raw || "").trim().replace(/^"(.*)"$/, "$1");
+  return /^([a-zA-Z]:[\\/]|\\\\)/.test(p) ? p : "";
+}
+
+let lastInstallCheck = 0;
+
+// Ask the disk which games are gone (or back). A game deleted while the app is
+// open moves to Uninstalled; one whose drive is plugged back in returns.
+// Returns how many games changed.
+async function checkInstalls() {
+  if (!isTauri) return 0;
+  lastInstallCheck = Date.now();
+  const games = baseGames().filter(installProbe);
+  if (!games.length) return 0;
+  let missing;
+  try {
+    missing = new Set(await invoke("missing_paths", { paths: [...new Set(games.map(installProbe))] }));
+  } catch (e) {
+    console.error("Install check failed:", e);
+    return 0;
+  }
+  let changed = 0;
+  let customChanged = false;
+  for (const g of games) {
+    const present = !missing.has(installProbe(g));
+    if ((g.is_installed !== false) === present) continue;
+    g.is_installed = present;
+    sizes.delete(g.id);
+    changed++;
+    if (g.source === "Custom") customChanged = true;
+  }
+  if (customChanged) saveCustomGames();
+  return changed;
+}
+
+// Coming back to the window after deleting a game in Explorer: re-check, at
+// most every 30 seconds, and redraw only if something moved.
+async function checkInstallsOnFocus() {
+  if (!isTauri || Date.now() - lastInstallCheck < 30000) return;
+  if (await checkInstalls()) {
+    renderRail();
+    if (currentPage === "lib") renderLibrary();
+  }
+}
+
+// The Library's refresh button: rescan every store and re-check local games,
+// keeping the library on screen, then say what changed.
+let refreshing = false;
+async function refreshLibrary() {
+  if (refreshing) return;
+  if (!isTauri) { toast("Refreshing needs the desktop app"); return; }
+  const installedIds = () => new Set(baseGames().filter((g) => !isRemoved(g)).map((g) => g.id));
+  const before = installedIds();
+  refreshing = true;
+  $("#refresh")?.classList.add("spin");
+  const ok = await scanGames({ quiet: true });
+  refreshing = false;
+  $("#refresh")?.classList.remove("spin");
+  if (!ok) return;
+  const after = installedIds();
+  const gone = [...before].filter((id) => !after.has(id)).length;
+  const added = [...after].filter((id) => !before.has(id)).length;
+  const parts = [];
+  if (added) parts.push(`${added} new`);
+  if (gone) parts.push(`${gone} moved to Uninstalled`);
+  toast(parts.length ? `Library refreshed: ${parts.join(", ")}` : `Library is up to date (${after.size} games)`);
 }
 
 // ── Owned games: install from the store, follow progress ────────────────────
@@ -974,6 +1052,7 @@ async function applyInstallStatuses(store, statuses) {
 
 async function launchGame(game) {
   if (game.owned) { installOwnedGame(game); return; }
+  if (isRemoved(game)) { toast(`${game.name} isn't on this PC anymore`); return; }
   if (!isTauri) {
     toast("Launching " + game.name + " (browser mode)");
     return;
@@ -1082,6 +1161,7 @@ function renderTop() {
       <option value="az">A to Z</option>
     </select>
     <div class="vt"><button data-v="grid" class="${currentView === "grid" ? "on" : ""}">Grid</button><button data-v="list" class="${currentView === "list" ? "on" : ""}">List</button></div>
+    <button class="btn o ic ${refreshing ? "spin" : ""}" id="refresh" title="Refresh library: rescan stores and check for removed games" aria-label="Refresh library"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button class="btn o" id="add">Add game</button>`;
   $("#so").value = sortBy;
 }
@@ -1104,6 +1184,14 @@ function renderLibrary() {
           <span class="dots" data-menu="${esc(g.id)}" role="button" tabindex="0" aria-label="Options for ${esc(g.name)}">&#8942;</span>
         </div>
         <span data-inst="${esc(g.id)}">${installLine(g)}</span>
+      </button>` : isRemoved(g) ? `
+      <button class="g gone" data-id="${esc(g.id)}">
+        ${renderCover(g)}
+        <div class="grow">
+          <b>${esc(g.name)}</b>
+          <span class="dots" data-menu="${esc(g.id)}" role="button" tabindex="0" aria-label="Options for ${esc(g.name)}">&#8942;</span>
+        </div>
+        <span>${esc(sourceName(g))} · not on this PC${hiddenGames.has(g.id) ? " · hidden" : ""}</span>
       </button>` : `
       <button class="g" data-id="${esc(g.id)}">
         ${renderCover(g, "", `<span class="play" data-play="${esc(g.id)}">Play</span>`)}
@@ -1125,13 +1213,15 @@ function renderLibrary() {
           <td class="r"><button class="btn o" data-install="${esc(g.id)}" style="padding:5px 14px">Install</button></td>
           <td class="r"><button class="dots-inline" data-menu="${esc(g.id)}" aria-label="Options for ${esc(g.name)}">&#8942;</button></td>
         </tr>` : `
-        <tr data-id="${esc(g.id)}">
+        <tr class="${isRemoved(g) ? "gone" : ""}" data-id="${esc(g.id)}">
           <td>${renderThumb(g)}</td>
           <td>${esc(g.name)}</td>
           <td>${esc(sourceName(g))}</td>
           <td class="r" data-size="${esc(g.id)}">${esc(sizeLabel(g))}</td>
           <td>${relativeTime(lastPlayed(g))}</td>
-          <td class="r"><button class="btn" data-play="${esc(g.id)}" style="padding:5px 14px">Play</button></td>
+          <td class="r">${isRemoved(g)
+            ? `<span class="mute">Not on this PC</span>`
+            : `<button class="btn" data-play="${esc(g.id)}" style="padding:5px 14px">Play</button>`}</td>
           <td class="r"><button class="dots-inline" data-menu="${esc(g.id)}" aria-label="Options for ${esc(g.name)}">&#8942;</button></td>
         </tr>`).join("") + `</tbody></table>`;
   }
@@ -1240,7 +1330,6 @@ function renderSettings() {
     ${tg("show_stores_in_sidebar", "Show stores in the sidebar", "Lists stores with games under a Stores heading. Turn off for a shorter sidebar.", settings.show_stores_in_sidebar !== false)}
     ${tg("keep_in_tray", "Keep running in the tray", "Closing the window doesn't quit Game Console Alpha.", settings.keep_in_tray)}
     ${tg("show_owned_games", "Show games I own but haven't installed", "On a store's page, lists the rest of your library with an Install button. Steam and Epic Games.", settings.show_owned_games !== false)}
-    ${tg("hide_removed", "Hide games I've removed", "Trims uninstalled titles from store and collection views. They always stay visible under Uninstalled.", settings.hide_removed)}
     <h2>Artwork</h2>
     <div class="src"><div><b>SteamGridDB API key</b></div><span></span>
       <label class="fld" style="grid-column:1/-1;margin-top:4px">Optional — finds cover art for games that aren't on Steam. The key is stored on this PC and only sent to SteamGridDB.
@@ -1512,8 +1601,12 @@ function findTrend(appId) {
 }
 
 // The user's copy of a trending game: installed, or owned but not installed.
+// A game whose folder was deleted doesn't count as installed here.
 function trendLibraryGame(t) {
-  return findGame(`steam_${t.app_id}`) || null;
+  const id = `steam_${t.app_id}`;
+  const g = baseGames().find((x) => x.id === id);
+  if (g && !isRemoved(g)) return g;
+  return ownedGames.find((x) => x.id === id) || null;
 }
 
 function trendVisible(games) {
@@ -2075,17 +2168,26 @@ function openPanel(game) {
   const hidden = hiddenGames.has(game.id);
   const status = gameStatuses[game.id] || "playing";
   const loc = game.install_path || "—";
-
-  panelEl.innerHTML = `<button class="x" id="px" aria-label="Close">&times;</button>
-    ${renderCover(game)}
-    <h2>${esc(game.name)}</h2>
-    <p>${esc(sourceName(game))}${game.description ? " — " + esc(game.description) : ""}${hidden ? " · hidden" : ""}</p>
-    <div class="acts">
-      <button class="btn" data-play="${esc(game.id)}">Play</button>
+  const removed = isRemoved(game);
+  const isLocal = game.source === "Custom";
+  const acts = removed
+    ? `${isLocal ? `<button class="btn" id="premove">Remove from library</button>` : ""}
+      ${!isLocal && storePageUrl(game) ? `<button class="btn" id="pstore">Store page</button>` : ""}
+      <button class="btn o" id="phide">${hidden ? "Unhide" : "Hide"}</button>`
+    : `<button class="btn" data-play="${esc(game.id)}">Play</button>
       <button class="btn o" id="fv">${isFav ? "Remove favorite" : "Favorite"}</button>
       <button class="btn o" id="pcov">Change cover</button>
-      <button class="btn o" id="phide">${hidden ? "Unhide" : "Hide"}</button>
-    </div>
+      <button class="btn o" id="phide">${hidden ? "Unhide" : "Hide"}</button>`;
+  const note = removed
+    ? `<p class="gone-note">This game's files aren't on this PC anymore. If it's on a drive that isn't connected, plug it in and refresh the library.${isLocal ? "" : ` To play it again, reinstall it from ${esc(sourceName(game))}.`}</p>`
+    : "";
+
+  panelEl.innerHTML = `<button class="x" id="px" aria-label="Close">&times;</button>
+    ${renderCover(game, removed ? "gone" : "")}
+    <h2>${esc(game.name)}</h2>
+    <p>${esc(sourceName(game))}${game.description ? " — " + esc(game.description) : ""}${removed ? " · not on this PC" : ""}${hidden ? " · hidden" : ""}</p>
+    ${note}
+    <div class="acts">${acts}</div>
     <dl>
       <dt>Status</dt><dd><div class="seg" id="st">
         <button class="${status === "backlog" ? "on" : ""}" data-st="backlog">Backlog</button>
@@ -2483,11 +2585,17 @@ function openGameMenu(game, anchor) {
   const isFav = favorites.has(game.id);
   const hidden = hiddenGames.has(game.id);
   const isLocal = game.source === "Custom";
+  const removed = isRemoved(game);
   menuEl.innerHTML = game.owned ? `
     <button data-mi="install">Install</button>
     <button data-mi="store">Open store page</button>
     <button data-mi="hide">${hidden ? "Unhide game" : "Hide game"}</button>
     <button data-mi="details">View details</button>
+  ` : removed ? `
+    ${!isLocal && storePageUrl(game) ? `<button data-mi="store">Open store page</button>` : ""}
+    <button data-mi="hide">${hidden ? "Unhide game" : "Hide game"}</button>
+    <button data-mi="details">View details</button>
+    ${isLocal ? `<button data-mi="remove" class="danger">Remove from library</button>` : ""}
   ` : `
     <button data-mi="play">Play</button>
     ${!isLocal && storePageUrl(game) ? `<button data-mi="store">Open store page</button>` : ""}
@@ -2945,6 +3053,7 @@ function setupEventListeners() {
 
     // Add game
     if (e.target.id === "add") { openDialog(); return; }
+    if (e.target.closest("#refresh")) { refreshLibrary(); return; }
     if (e.target.id === "dok") { addGameFromDialog(); return; }
     if (e.target.id === "dlg-browse") { browseExecutable(); return; }
 
@@ -2976,6 +3085,7 @@ function setupEventListeners() {
     if (e.target.id === "fv" && selectedGame) { toggleFavorite(selectedGame.id); openPanel(selectedGame); return; }
     if (e.target.id === "pcov" && selectedGame) { openCoverDialog(selectedGame); return; }
     if (e.target.id === "pstore" && selectedGame) { openStorePage(selectedGame); return; }
+    if (e.target.id === "premove" && selectedGame) { const g = selectedGame; closePanel(); removeCustomGame(g); return; }
     if (e.target.id === "phide" && selectedGame) { toggleHidden(selectedGame.id); openPanel(selectedGame); return; }
 
     // Cover dialog actions
@@ -3129,6 +3239,7 @@ async function init() {
   await loadCoverOverrides();
   await loadFavorites();
   await loadCachedGames();
+  await checkInstalls();
   await loadStoreConfig();
   await loadDetectedStores();
   await loadGameFolders();
@@ -3147,6 +3258,7 @@ async function init() {
   }, FOLDER_CHECK_MS);
   // Show a popup that was held back while the window was hidden or in the background.
   window.addEventListener("focus", presentFoundGames);
+  window.addEventListener("focus", checkInstallsOnFocus);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) presentFoundGames(); });
 }
 

@@ -2,7 +2,7 @@ use crate::models::{GameEntry, ALL_STORES};
 use crate::scanners::{
     amazon::AmazonScanner, battlenet::BattleNetScanner, ea::EaScanner, epic::EpicScanner,
     gog::GogScanner, itch::ItchScanner, rockstar::RockstarScanner, steam::SteamScanner,
-    ubisoft::UbisoftScanner, xbox::XboxScanner, PlatformScanner,
+    common::install_present, ubisoft::UbisoftScanner, xbox::XboxScanner, PlatformScanner,
 };
 use std::collections::HashSet;
 
@@ -52,7 +52,18 @@ impl LibraryAggregator {
             _ => return Vec::new(),
         };
 
-        scanner.scan()
+        // A store's record of a game outlives the game when its folder is
+        // deleted by hand; those go to the Uninstalled section, not Play.
+        scanner
+            .scan()
+            .into_iter()
+            .map(|mut game| {
+                if game.is_installed && !game.install_path.trim().is_empty() {
+                    game.is_installed = install_present(&game.install_path);
+                }
+                game
+            })
+            .collect()
     }
 }
 

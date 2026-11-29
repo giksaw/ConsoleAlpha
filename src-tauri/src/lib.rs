@@ -38,6 +38,7 @@ pub fn run() {
             commands::install_store_game,
             commands::store_install_status,
             commands::open_game_folder,
+            commands::missing_paths,
             commands::search_steam_covers,
             commands::search_steamgriddb_covers,
             commands::browse_store,
