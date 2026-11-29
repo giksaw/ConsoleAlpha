@@ -373,8 +373,9 @@ async function pumpCoverLookups() {
     // Order: an exact/prefix Steam match, then SteamGridDB (if a key is set),
     // and only then Steam's loose top hit. Steam's search is fuzzy, so for a
     // game that isn't on Steam the loose hit is often a different game.
-    // Custom games never take a loose hit.
-    const allowLoose = game.source !== "Custom";
+    // Custom games never take a loose hit, nor Riot's: none are sold on Steam,
+    // and "League of Legends" loosely matches the spin-off "CONVERGENCE".
+    const allowLoose = game.source !== "Custom" && game.source !== "Riot";
     let cover = "";
     let steamResults = [];
     try {
