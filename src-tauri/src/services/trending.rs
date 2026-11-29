@@ -829,6 +829,10 @@ pub async fn portrait_covers(
 }
 
 fn portrait_cover(item: &Value) -> Option<(u64, String, String)> {
+    // Games only: a game's soundtrack (type 11) or DLC (4) has its own art.
+    if item.get("type").and_then(|v| v.as_i64()).unwrap_or(TYPE_GAME) != TYPE_GAME {
+        return None;
+    }
     let app_id = item.get("appid").and_then(|v| v.as_u64())?;
     let name = str_at(item, "/name").unwrap_or("").trim().to_string();
     let format = str_at(item, "/assets/asset_url_format")?;
@@ -874,9 +878,15 @@ mod tests {
                 "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3240220/394239e5/library_600x900.jpg?t=1741091880".to_string()
             ))
         );
-        // No portrait art (a soundtrack, say): nothing to offer.
-        let dlc = json!({ "appid": 1, "assets": { "asset_url_format": "steam/apps/1/${FILENAME}", "header": "header.jpg" } });
-        assert_eq!(portrait_cover(&dlc), None);
+        // No portrait art: nothing to offer.
+        let bare = json!({ "appid": 1, "assets": { "asset_url_format": "steam/apps/1/${FILENAME}", "header": "header.jpg" } });
+        assert_eq!(portrait_cover(&bare), None);
+        // A soundtrack has portrait art of its own, but isn't the game's cover.
+        let soundtrack = json!({
+            "appid": 598190, "type": 11, "name": "Hollow Knight - Official Soundtrack",
+            "assets": { "asset_url_format": "steam/apps/598190/${FILENAME}", "library_capsule": "x/library_600x900.jpg" }
+        });
+        assert_eq!(portrait_cover(&soundtrack), None);
     }
 
     #[test]

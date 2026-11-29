@@ -585,6 +585,19 @@ Open DevTools (F12) → Console to see:
 - The privacy policy lists the two new hosts and the artwork-search change.
 - Verified: unit tests cover the Epic feed (now / next / ended / bundle links / price) and the CheapShark filter. The ignored `live_free_games` test read the real feeds: Firestone and Bread and Fred (₹539) are free now, and Strange Antiquities (₹639) is free from Dec 3. Nothing is 100% off outside Epic today.
 
+## Phase 12.5 — Fixes from the Real-app Smoke Test (Nov 29, 2026)
+- The cover search offered soundtracks and DLC ("Hollow Knight - Official Soundtrack", "Gods & Nightmares") as covers. `portrait_covers` now keeps only GetItems type 0 (games); soundtracks are type 11 and DLC type 4.
+- Free games cards took seconds to show, because Epic's key images are full size (Bread and Fred: 1.25 MB). The CDN's resize parameters make it 47 KB.
+- Riot games no longer take Steam's loose cover match: "League of Legends" picked up the spin-off "CONVERGENCE".
+- Smoke-tested in a debug build over CDP, with a clean console:
+  - Library loads, and ↻ toasts "Library is up to date".
+  - The Uninstalled and Riot Games views load; VALORANT is listed.
+  - `uninstall_plan` returns registry for VALORANT and steam for a Steam game. No uninstall was started.
+  - The ⋯ menu has Uninstall….
+  - The cover dialog searches on open (VALORANT: no Steam art, plus the SteamGridDB key prompt), and Enter searches again.
+  - Free games shows 2 now and 1 next, with local dates, and the sidebar shows 2.
+  - Trending still loads, and Settings lists Riot Games.
+
 ---
 
 ## Known Issues

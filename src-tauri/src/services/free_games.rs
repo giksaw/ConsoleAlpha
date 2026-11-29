@@ -262,15 +262,25 @@ fn epic_image(el: &Value) -> (Option<String>, bool) {
     };
     for kind in ["OfferImageTall", "DieselStoreFrontTall", "Thumbnail"] {
         if let Some(url) = find(kind) {
-            return (Some(url), false);
+            return (Some(card_size(url, false)), false);
         }
     }
     for kind in ["OfferImageWide", "DieselStoreFrontWide"] {
         if let Some(url) = find(kind) {
-            return (Some(url), true);
+            return (Some(card_size(url, true)), true);
         }
     }
     (None, false)
+}
+
+/// Epic's key images are full-size (often over 1 MB); its CDN resizes on
+/// request, which makes a card's image ~25x smaller.
+fn card_size(url: String, wide: bool) -> String {
+    if !url.starts_with("https://cdn1.epicgames.com/") || url.contains('?') {
+        return url;
+    }
+    let (w, h) = if wide { (640, 360) } else { (360, 480) };
+    format!("{}?h={}&quality=medium&resize=1&w={}", url, h, w)
 }
 
 // ── CheapShark ──────────────────────────────────────────────────────────────
@@ -420,6 +430,12 @@ mod tests {
         assert_eq!(next[0].title, "Strange Antiquities");
         assert_eq!(next[0].url, "https://store.epicgames.com/en-US/p/strange-antiquities");
         assert!(next[0].wide);
+
+        assert_eq!(
+            card_size("https://cdn1.epicgames.com/spt-assets/a/b.jpg".into(), false),
+            "https://cdn1.epicgames.com/spt-assets/a/b.jpg?h=480&quality=medium&resize=1&w=360"
+        );
+        assert_eq!(card_size("https://other.host/b.jpg".into(), false), "https://other.host/b.jpg");
 
         // After the giveaway ends it's no longer "now".
         let later = parse_time("2026-12-04T00:00:00Z").unwrap();
