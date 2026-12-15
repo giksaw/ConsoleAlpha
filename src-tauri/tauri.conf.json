@@ -61,6 +61,10 @@
       "wix": {
         "upgradeCode": "5F1FA5FD-3C07-4927-A47F-8AB7756921F1",
         "language": "en-US"
+      },
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico"
       }
     },
     "icon": [
