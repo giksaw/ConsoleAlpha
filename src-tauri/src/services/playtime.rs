@@ -3,6 +3,8 @@
 //! - Steam: each account's `userdata/<id>/config/localconfig.vdf` has, under
 //!   `Software/Valve/Steam/apps/<appid>`, a `playtime` in minutes (the total
 //!   Steam shows). Read fresh on each call: it changes after every session.
+//! - Epic (new launcher only): `playtime-cache.json` in the account's cache,
+//!   `totalTime` in seconds per app (see `scanners::epic_v2`).
 //!
 //! Other stores keep no play time on disk that can be read without signing in.
 
@@ -20,6 +22,9 @@ pub fn playtimes() -> HashMap<String, u64> {
                 out.insert(format!("steam_{}", app), minutes * 60);
             }
         }
+    }
+    for (app, secs) in crate::scanners::epic_v2::playtimes() {
+        out.insert(format!("epic_{}", app), secs);
     }
     out
 }

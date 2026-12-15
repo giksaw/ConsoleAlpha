@@ -254,8 +254,8 @@ pub async fn get_free_games(refresh: Option<bool>) -> Result<FreeGames, String> 
     Ok(free_games::free_games(&http_client()?, refresh.unwrap_or(false)).await)
 }
 
-/// Play time the stores record on this PC: game id → seconds. Steam only
-/// for now. Read fresh each call, so it's current after a session ends.
+/// Play time the stores record on this PC: game id → seconds. Steam, and
+/// Epic with its new launcher. Read fresh each call, so it's current after a session ends.
 #[tauri::command]
 pub async fn get_playtimes() -> Result<std::collections::HashMap<String, u64>, String> {
     tauri::async_runtime::spawn_blocking(crate::services::playtime::playtimes)
