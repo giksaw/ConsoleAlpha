@@ -102,6 +102,15 @@ button {
   font-size: 12px;
 }
 
+/* New free games since the page was last opened */
+.ri em.new {
+  background: #3f5c1f;
+  color: #d4ef9f;
+  font-weight: 600;
+  padding: 0 7px;
+  border-radius: 9px;
+}
+
 /* Main content */
 .main {
   display: flex;
@@ -359,6 +368,11 @@ button {
 .frpage .g .frhint {
   color: #b5dc78;
   font-size: 12px;
+}
+
+/* A giveaway that's new since the page was last opened */
+.frpage .g.frnew .cv {
+  box-shadow: 0 0 0 2px #b5dc78;
 }
 
 /* A landscape image in a portrait card: show it whole, centred */

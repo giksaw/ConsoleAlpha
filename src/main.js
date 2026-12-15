@@ -1211,7 +1211,11 @@ function renderRail() {
   html += `<h4>Discover</h4>`;
   html += `<button class="ri ${currentPage === "trend" ? "on" : ""}" data-pg="trend">Trending</button>`;
   const freeN = freeNowCount();
-  html += `<button class="ri ${currentPage === "free" ? "on" : ""}" data-pg="free">Free games${freeN ? `<em title="Free to claim right now">${freeN}</em>` : ""}</button>`;
+  const freeUnseen = currentPage === "free" ? 0 : freeUnseenNowCount();
+  const freeBadge = freeUnseen
+    ? `<em class="new" title="${freeUnseen} new since you last looked · ${freeN} free right now">${freeN}</em>`
+    : `<em title="Free to claim right now">${freeN}</em>`;
+  html += `<button class="ri ${currentPage === "free" ? "on" : ""}" data-pg="free">Free games${freeN ? freeBadge : ""}</button>`;
   if (settings.show_stores_in_sidebar !== false) {
     const rows = STORE_CATALOG
       .filter((s) => storeConfig.stores[s.id] !== false)
@@ -1243,7 +1247,8 @@ function renderTop() {
   }
   if (currentPage === "free") {
     const n = freeNowCount();
-    topEl.innerHTML = `<h1>Free games</h1><span class="n">${freeData ? `${n} free now` : ""}</span>
+    const fresh = freeNew.size ? ` · ${freeNew.size} new` : "";
+    topEl.innerHTML = `<h1>Free games</h1><span class="n">${freeData ? `${n} free now${fresh}` : ""}</span>
       <span style="flex:1"></span>
       <button class="btn o ic ${freeLoading ? "spin" : ""}" id="frefresh" title="Check for new free games" aria-label="Check for new free games"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
     return;
@@ -2274,6 +2279,68 @@ let freeData = null;      // { epic_now, epic_next, deals, errors } + at
 let freeLoading = false;
 let freeError = "";
 
+// Giveaways the user has already seen on this page, so new ones can stand out.
+// Keyed "now:<id>" / "next:<id>": an Epic game that moves from "coming next"
+// to "free now" counts as new again, since it can be claimed at last.
+const FREE_SEEN_KEY = "cabinet_free_seen";
+let freeSeen = null;          // Set of keys; null until first loaded
+let freeNew = new Set();      // keys highlighted on the page as it's shown now
+
+function loadFreeSeen() {
+  try {
+    const raw = localStorage.getItem(FREE_SEEN_KEY);
+    if (raw) freeSeen = new Set(JSON.parse(raw));
+  } catch {}
+}
+
+function saveFreeSeen() {
+  try { localStorage.setItem(FREE_SEEN_KEY, JSON.stringify([...freeSeen])); } catch {}
+}
+
+function freeKey(f, kind) {
+  return `${kind === "next" ? "next" : "now"}:${f.id}`;
+}
+
+function freeKeys() {
+  if (!freeData) return [];
+  return [
+    ...freeData.epic_now.map((f) => freeKey(f, "now")),
+    ...freeData.deals.map((f) => freeKey(f, "now")),
+    ...freeData.epic_next.map((f) => freeKey(f, "next")),
+  ];
+}
+
+// Fresh data arrived: remember the first batch as seen (nothing is "new" on
+// the very first run), and forget games that have left the lists.
+function syncFreeSeen() {
+  const keys = freeKeys();
+  if (freeSeen === null) {
+    // Wait for a complete first answer, or a failed list would look all new later.
+    if (freeData.errors.length) return;
+    freeSeen = new Set(keys);
+  } else if (!freeData.errors.length) {
+    const live = new Set(keys);
+    for (const k of freeSeen) if (!live.has(k)) freeSeen.delete(k);
+  }
+  saveFreeSeen();
+}
+
+// Free games that are free right now and not seen yet, for the sidebar.
+function freeUnseenNowCount() {
+  if (!freeSeen) return 0;
+  return freeKeys().filter((k) => k.startsWith("now:") && !freeSeen.has(k)).length;
+}
+
+// The page is on screen: highlight what's unseen, then count it as seen.
+function markFreeSeen() {
+  if (!freeData || !freeSeen) return;
+  let changed = false;
+  for (const k of freeKeys()) {
+    if (!freeSeen.has(k)) { freeNew.add(k); freeSeen.add(k); changed = true; }
+  }
+  if (changed) { saveFreeSeen(); renderRail(); }
+}
+
 async function loadFreeGames(refresh = false) {
   if (!isTauri || freeLoading) return;
   freeLoading = true;
@@ -2281,6 +2348,7 @@ async function loadFreeGames(refresh = false) {
   if (currentPage === "free") renderFree();
   try {
     freeData = { ...(await invoke("get_free_games", { refresh })), at: Date.now() };
+    syncFreeSeen();
   } catch (e) {
     freeError = String(e);
   }
@@ -2332,9 +2400,10 @@ function freeCountdown(iso, verb) {
 
 function renderFreeCard(f, kind) {
   const lib = freeLibraryGame(f);
+  const isNew = freeNew.has(freeKey(f, kind));
   let overlay = kind === "next"
-    ? `<span class="tag off">Soon</span>`
-    : `<span class="tag off">Free</span>`;
+    ? `<span class="tag off">${isNew ? "New · " : ""}Soon</span>`
+    : `<span class="tag off">${isNew ? "New · " : ""}Free</span>`;
   if (lib) overlay += `<span class="tag">${lib.owned ? "Owned" : "In library"}</span>`;
   let cover;
   if (f.image) {
@@ -2350,7 +2419,7 @@ function renderFreeCard(f, kind) {
   else if (kind === "next") sub = `${was}Free from ${esc(freeDate(f.starts))}`;
   else sub = `${was}${esc(f.store)}`;
   const hint = kind === "now" ? freeCountdown(f.ends, "Ends") : kind === "next" ? freeCountdown(f.starts, "Starts") : "";
-  return `<button class="g" data-free="${esc(f.id)}" title="Open ${esc(f.title)} on ${esc(f.store)}">
+  return `<button class="g ${isNew ? "frnew" : ""}" data-free="${esc(f.id)}" title="Open ${esc(f.title)} on ${esc(f.store)}">
       ${cover}
       <div class="grow"><b title="${esc(f.title)}">${esc(f.title)}</b></div>
       <span class="pr">${sub}</span>${hint ? `<span class="pr frhint">${esc(hint)}</span>` : ""}
@@ -2358,6 +2427,9 @@ function renderFreeCard(f, kind) {
 }
 
 function renderFree() {
+  // Count what's on screen as seen, but only while the window is actually
+  // shown (not hidden in the tray). First, so the top bar counts it as new.
+  if (freeData && !document.hidden) markFreeSeen();
   renderTop();
   if (!isTauri) {
     scrollEl.innerHTML = `<div class="empty">Free games need the desktop app.</div>`;
@@ -3402,7 +3474,11 @@ function setupEventListeners() {
     const ri = e.target.closest(".ri");
     if (ri) {
       if (ri.dataset.pad !== undefined) { openPad(); return; }
-      if (ri.dataset.pg) { currentPage = ri.dataset.pg; }
+      if (ri.dataset.pg) {
+        // Coming back to Free games: last visit's highlights are old news.
+        if (ri.dataset.pg === "free" && currentPage !== "free") freeNew.clear();
+        currentPage = ri.dataset.pg;
+      }
       else { currentPage = "lib"; currentFilter = ri.dataset.f; searchQuery = ""; }
       renderAll();
       return;
@@ -3639,6 +3715,7 @@ async function init() {
   loadHiddenGames();
   loadCoverLookup();
   loadUpdateState();
+  loadFreeSeen();
   setupEventListeners();
   setupGamepadWatcher();
   syncTraySetting();
@@ -3670,7 +3747,11 @@ async function init() {
   // Show a popup that was held back while the window was hidden or in the background.
   window.addEventListener("focus", presentFoundGames);
   window.addEventListener("focus", checkInstallsOnFocus);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) presentFoundGames(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    presentFoundGames();
+    if (currentPage === "free" && freeData) renderFree();
+  });
 }
 
 init();
