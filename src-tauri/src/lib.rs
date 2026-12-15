@@ -34,6 +34,7 @@ pub fn run() {
             commands::get_store_config,
             commands::set_store_config,
             commands::open_url,
+            commands::open_in_store_app,
             commands::get_store_library,
             commands::install_store_game,
             commands::store_install_status,

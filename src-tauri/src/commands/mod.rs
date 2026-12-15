@@ -147,6 +147,22 @@ pub fn open_url(url: String) -> Result<(), String> {
     shell_open(&url).map_err(|e| format!("Failed to open URL: {}", e))
 }
 
+/// Open a game's store page in the store's own app: the Steam client
+/// (`store` "steam", `id` an app id) or the Epic Games Launcher ("epic", a
+/// product slug). The link is built here from a checked id; the page never
+/// passes a link to run.
+#[tauri::command]
+pub fn open_in_store_app(store: String, id: String) -> Result<(), String> {
+    let link = match store.as_str() {
+        "steam" if !id.is_empty() && id.len() <= 10 && id.chars().all(|c| c.is_ascii_digit()) => {
+            format!("steam://store/{}", id)
+        }
+        "epic" if free_games::is_slug(&id) => format!("com.epicgames.launcher://store/p/{}", id),
+        _ => return Err("Can't open that in a store app".to_string()),
+    };
+    shell_open(&link).map_err(|e| format!("Failed to open the store app: {}", e))
+}
+
 /// Games the user owns in a store ("steam", "epic") but hasn't installed.
 #[tauri::command]
 pub async fn get_store_library(store: String) -> Result<Vec<LibraryGame>, String> {

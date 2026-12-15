@@ -39,6 +39,22 @@ pub struct FreeGame {
     pub starts: Option<String>,
     pub ends: Option<String>,
     pub steam_app_id: Option<String>,
+    /// The Epic store product slug, to open the page in the Epic Games
+    /// Launcher (games only; bundles open in the browser).
+    pub epic_slug: Option<String>,
+    /// Steam user reviews of the game, when known.
+    pub rating: Option<Rating>,
+    /// Metacritic score (0–100), when CheapShark knows one.
+    pub metacritic: Option<u32>,
+}
+
+/// A Steam user-review summary.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Rating {
+    /// e.g. "Very Positive".
+    pub label: String,
+    pub percent: Option<u32>,
+    pub count: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Default)]
@@ -140,7 +156,10 @@ async fn epic_giveaways(client: &reqwest::Client, cc: &str) -> Result<(Vec<FreeG
         cc
     );
     let json = get_json(client, &url).await?;
-    Ok(parse_epic(&json, Utc::now()))
+    let (mut now, mut next) = parse_epic(&json, Utc::now());
+    let mut all: Vec<&mut FreeGame> = now.iter_mut().chain(next.iter_mut()).collect();
+    add_epic_ratings(client, &mut all).await;
+    Ok((now, next))
 }
 
 /// (free now, free next) from the promotions feed.
@@ -221,7 +240,95 @@ fn epic_game(el: &Value, title: &str, starts: Option<String>, ends: Option<Strin
         starts,
         ends,
         steam_app_id: None,
+        epic_slug: slug.filter(|s| !bundle && is_slug(s)),
+        rating: None,
+        metacritic: None,
     }
+}
+
+/// An Epic product slug ("bread-and-fred-1db362"): safe to put in a launcher link.
+pub fn is_slug(s: &str) -> bool {
+    !s.is_empty() && s.len() <= 120 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+/// Steam user reviews for the Epic games, found by an exact title match on
+/// the Steam store (the same game sold there). No match, no rating.
+async fn add_epic_ratings(client: &reqwest::Client, games: &mut [&mut FreeGame]) {
+    let mut handles = Vec::new();
+    for (i, g) in games.iter().enumerate() {
+        let client = client.clone();
+        let title = g.title.clone();
+        handles.push(tauri::async_runtime::spawn(async move { (i, steam_app_for(&client, &title).await) }));
+    }
+    let mut found: Vec<(usize, u64)> = Vec::new();
+    for h in handles {
+        if let Ok((i, Some(app))) = h.await {
+            found.push((i, app));
+        }
+    }
+    if found.is_empty() {
+        return;
+    }
+    let ids: Vec<u64> = found.iter().map(|(_, id)| *id).collect();
+    let Ok(reviews) = trending::reviews(client, &ids).await else { return };
+    for (i, app) in found {
+        if let Some((_, rating)) = reviews.iter().find(|(id, _)| *id == app) {
+            games[i].rating = Some(rating.clone());
+        }
+    }
+}
+
+/// The Steam app whose name is exactly this title (ignoring case and
+/// punctuation), or else the base game of a "… Deluxe Edition".
+async fn steam_app_for(client: &reqwest::Client, title: &str) -> Option<u64> {
+    let full = normalize(title);
+    let mut wanted = vec![full.clone()];
+    if let Some(base) = base_title(&full) {
+        wanted.push(base);
+    }
+    for want in wanted {
+        let url = format!(
+            "https://store.steampowered.com/api/storesearch/?term={}&cc=us&l=en",
+            crate::services::http::encode_query(&want)
+        );
+        let Ok(json) = get_json(client, &url).await else { return None };
+        let hit = json.get("items").and_then(|v| v.as_array()).and_then(|items| {
+            items.iter().find_map(|item| {
+                let name = item.get("name")?.as_str()?;
+                (normalize(name) == want).then(|| item.get("id")?.as_u64()).flatten()
+            })
+        });
+        if hit.is_some() {
+            return hit;
+        }
+    }
+    None
+}
+
+/// "skull and bones deluxe edition" → "skull and bones": the game without an
+/// edition name, whose reviews cover the edition too.
+fn base_title(normalized: &str) -> Option<String> {
+    const EDITIONS: [&str; 12] = [
+        "digital deluxe edition", "deluxe edition", "standard edition", "gold edition",
+        "ultimate edition", "complete edition", "definitive edition", "game of the year edition",
+        "goty edition", "premium edition", "enhanced edition", "special edition",
+    ];
+    EDITIONS.iter().find_map(|e| {
+        let base = normalized.strip_suffix(e)?.trim_end();
+        (!base.is_empty()).then(|| base.to_string())
+    })
+}
+
+/// Lowercase letters and digits, words separated by one space ("Skull and
+/// Bones™: Deluxe" → "skull and bones deluxe").
+fn normalize(s: &str) -> String {
+    s.chars()
+        .flat_map(|c| c.to_lowercase())
+        .map(|c| if c.is_alphanumeric() { c } else { ' ' })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// The store page slug: `productSlug` (minus a trailing "/home"), else the
@@ -319,6 +426,20 @@ async fn cheapshark_deals(client: &reqwest::Client) -> Result<Vec<FreeGame>, Str
                 }
             }
         }
+        // Steam games CheapShark has no rating for: ask Steam.
+        let unrated: Vec<u64> = games
+            .iter()
+            .filter(|g| g.rating.is_none())
+            .filter_map(|g| g.steam_app_id.as_deref()?.parse().ok())
+            .collect();
+        if !unrated.is_empty() {
+            if let Ok(reviews) = trending::reviews(client, &unrated).await {
+                for g in games.iter_mut().filter(|g| g.rating.is_none()) {
+                    let id = g.steam_app_id.as_deref().and_then(|s| s.parse::<u64>().ok());
+                    g.rating = reviews.iter().find(|(r, _)| Some(*r) == id).map(|(_, rating)| rating.clone());
+                }
+            }
+        }
     }
     Ok(games)
 }
@@ -362,6 +483,13 @@ fn parse_cheapshark(deals: &Value, store_names: &HashMap<String, String>) -> Vec
                 starts: None,
                 ends: None,
                 steam_app_id: Some(text(d, "steamAppID")).filter(|s| !s.is_empty() && s != "null"),
+                epic_slug: None,
+                rating: Some(text(d, "steamRatingText")).filter(|s| !s.is_empty()).map(|label| Rating {
+                    label,
+                    percent: Some(num(d, "steamRatingPercent") as u32).filter(|&p| p > 0),
+                    count: Some(num(d, "steamRatingCount") as u64).filter(|&n| n > 0),
+                }),
+                metacritic: Some(num(d, "metacriticScore") as u32).filter(|&m| m > 0 && m <= 100),
             })
         })
         .collect()
@@ -431,6 +559,11 @@ mod tests {
         assert_eq!(next[0].url, "https://store.epicgames.com/en-US/p/strange-antiquities");
         assert!(next[0].wide);
 
+        // Launcher links for games, not bundles.
+        assert_eq!(bread.epic_slug.as_deref(), Some("bread-and-fred-1db362"));
+        assert_eq!(current[1].epic_slug, None);
+        assert_eq!(next[0].epic_slug.as_deref(), Some("strange-antiquities"));
+
         assert_eq!(
             card_size("https://cdn1.epicgames.com/spt-assets/a/b.jpg".into(), false),
             "https://cdn1.epicgames.com/spt-assets/a/b.jpg?h=480&quality=medium&resize=1&w=360"
@@ -450,7 +583,7 @@ mod tests {
         let out = tauri::async_runtime::block_on(free_games(&client, true));
         for (label, list) in [("now", &out.epic_now), ("next", &out.epic_next), ("deal", &out.deals)] {
             for g in list {
-                println!("{} | {} | {} | {:?} | {:?}–{:?} | {:?} | {}", label, g.title, g.store, g.normal_price, g.starts, g.ends, g.image, g.url);
+                println!("{} | {} | {} | {:?} | {:?}–{:?} | {:?} | {} | slug {:?} | {:?} | mc {:?}", label, g.title, g.store, g.normal_price, g.starts, g.ends, g.image, g.url, g.epic_slug, g.rating, g.metacritic);
             }
         }
         assert!(out.errors.is_empty(), "{:?}", out.errors);
@@ -461,7 +594,8 @@ mod tests {
     fn cheapshark_keeps_real_100_percent_drops() {
         let deals = json!([
             { "title": "Bread and Fred", "dealID": "x1", "storeID": "25", "gameID": "1", "salePrice": "0.00", "normalPrice": "14.99", "savings": "100.000000", "steamAppID": "1607680", "thumb": "https://t/1.jpg" },
-            { "title": "Old Classic", "dealID": "a%2Fb", "storeID": "7", "gameID": "2", "salePrice": "0.00", "normalPrice": "9.99", "savings": "100.000000", "steamAppID": null, "thumb": "https://t/2.jpg" },
+            { "title": "Old Classic", "dealID": "a%2Fb", "storeID": "7", "gameID": "2", "salePrice": "0.00", "normalPrice": "9.99", "savings": "100.000000", "steamAppID": null, "thumb": "https://t/2.jpg",
+              "steamRatingText": "Very Positive", "steamRatingPercent": "92", "steamRatingCount": "1234", "metacriticScore": "85" },
             { "title": "Old Classic", "dealID": "dup", "storeID": "7", "gameID": "2", "salePrice": "0.00", "normalPrice": "9.99", "savings": "100.000000", "thumb": "" },
             { "title": "Always Free", "dealID": "f", "storeID": "1", "gameID": "3", "salePrice": "0.00", "normalPrice": "0.00", "savings": "0.000000" },
             { "title": "Half Off", "dealID": "h", "storeID": "1", "gameID": "4", "salePrice": "4.99", "normalPrice": "9.99", "savings": "50.000000" }
@@ -476,5 +610,24 @@ mod tests {
         assert_eq!(g.normal_price.as_deref(), Some("$9.99"));
         assert_eq!(g.steam_app_id, None);
         assert!(g.wide);
+        assert_eq!(
+            g.rating,
+            Some(Rating { label: "Very Positive".into(), percent: Some(92), count: Some(1234) })
+        );
+        assert_eq!(g.metacritic, Some(85));
+    }
+
+    #[test]
+    fn slugs_and_names() {
+        assert!(is_slug("bread-and-fred-1db362"));
+        assert!(!is_slug(""));
+        assert!(!is_slug("a/b"));
+        assert!(!is_slug("x?y=1"));
+        assert!(!is_slug("a b"));
+        assert_eq!(normalize("Skull and Bones™: Deluxe Edition"), "skull and bones deluxe edition");
+        assert_eq!(normalize("  LISA: The  Definitive "), "lisa the definitive");
+        assert_eq!(base_title("skull and bones deluxe edition").as_deref(), Some("skull and bones"));
+        assert_eq!(base_title("deluxe edition"), None);
+        assert_eq!(base_title("hades"), None);
     }
 }

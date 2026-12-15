@@ -2398,6 +2398,43 @@ function freeCountdown(iso, verb) {
   return `${verb} in ${days} days`;
 }
 
+function storeAppInstalled(id) {
+  return !!detectedStores.find((d) => d.id === id && d.installed);
+}
+
+// Where a giveaway can open in the store's own app instead of the browser:
+// Epic games in the Epic Games Launcher, Steam deals in the Steam client.
+function freeAppLink(f) {
+  if (f.epic_slug && storeAppInstalled("epic")) return { store: "epic", id: f.epic_slug, name: "the Epic Games Launcher" };
+  if (f.store === "Steam" && f.steam_app_id && storeAppInstalled("steam")) return { store: "steam", id: f.steam_app_id, name: "Steam" };
+  return null;
+}
+
+async function openFreeGame(f, browser = false) {
+  const app = browser ? null : freeAppLink(f);
+  if (app) {
+    try { await invoke("open_in_store_app", { store: app.store, id: app.id }); return; }
+    catch { /* fall back to the web page */ }
+  }
+  openExternal(f.url);
+}
+
+// "Very Positive · 92%" plus Metacritic, with the details in a tooltip.
+function freeRating(f) {
+  const parts = [];
+  const tips = [];
+  if (f.rating) {
+    parts.push(f.rating.percent ? `${f.rating.label} · ${f.rating.percent}%` : f.rating.label);
+    tips.push(`Steam user reviews: ${f.rating.label}${f.rating.percent ? `, ${f.rating.percent}% positive` : ""}${f.rating.count ? ` of ${f.rating.count.toLocaleString()}` : ""}`);
+  }
+  if (f.metacritic) {
+    parts.push(`Metacritic ${f.metacritic}`);
+    tips.push(`Metacritic score: ${f.metacritic}`);
+  }
+  if (!parts.length) return "";
+  return `<span class="pr frrate" title="${esc(tips.join("\n"))}">${esc(parts.join(" · "))}</span>`;
+}
+
 function renderFreeCard(f, kind) {
   const lib = freeLibraryGame(f);
   const isNew = freeNew.has(freeKey(f, kind));
@@ -2419,10 +2456,14 @@ function renderFreeCard(f, kind) {
   else if (kind === "next") sub = `${was}Free from ${esc(freeDate(f.starts))}`;
   else sub = `${was}${esc(f.store)}`;
   const hint = kind === "now" ? freeCountdown(f.ends, "Ends") : kind === "next" ? freeCountdown(f.starts, "Starts") : "";
-  return `<button class="g ${isNew ? "frnew" : ""}" data-free="${esc(f.id)}" title="Open ${esc(f.title)} on ${esc(f.store)}">
+  const app = freeAppLink(f);
+  const tip = app ? `Open ${f.title} in ${app.name}` : `Open ${f.title} on ${f.store}`;
+  return `<button class="g ${isNew ? "frnew" : ""}" data-free="${esc(f.id)}" title="${esc(tip)}">
       ${cover}
       <div class="grow"><b title="${esc(f.title)}">${esc(f.title)}</b></div>
       <span class="pr">${sub}</span>${hint ? `<span class="pr frhint">${esc(hint)}</span>` : ""}
+      ${freeRating(f)}
+      ${app ? `<span class="pr frweb" data-free-web="${esc(f.id)}" role="link" title="Open the store page in your browser">Open in browser</span>` : ""}
     </button>`;
 }
 
@@ -3507,10 +3548,16 @@ function setupEventListeners() {
     if (e.target.closest("#refresh")) { refreshLibrary(); return; }
 
     // Free games: open a card's store page, refresh, CheapShark credit
+    const freeWeb = e.target.closest("[data-free-web]");
+    if (freeWeb) {
+      const f = freeAll().find((x) => x.id === freeWeb.dataset.freeWeb);
+      if (f) openFreeGame(f, true);
+      return;
+    }
     const freeCard = e.target.closest("[data-free]");
     if (freeCard) {
       const f = freeAll().find((x) => x.id === freeCard.dataset.free);
-      if (f) openExternal(f.url);
+      if (f) openFreeGame(f);
       return;
     }
     if (e.target.closest("#frefresh") || e.target.id === "frefresh2") { loadFreeGames(true); return; }

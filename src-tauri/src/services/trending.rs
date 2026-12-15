@@ -828,6 +828,28 @@ pub async fn portrait_covers(
     Ok(out)
 }
 
+/// Steam user-review summaries for these app ids. Apps without reviews (or
+/// that aren't games) are left out.
+pub async fn reviews(
+    client: &reqwest::Client,
+    ids: &[u64],
+) -> Result<Vec<(u64, crate::services::free_games::Rating)>, String> {
+    Ok(items(client, ids, "US")
+        .await?
+        .into_iter()
+        .filter_map(|g| {
+            Some((
+                g.app_id.parse().ok()?,
+                crate::services::free_games::Rating {
+                    label: g.review_label?,
+                    percent: g.review_percent,
+                    count: g.review_count,
+                },
+            ))
+        })
+        .collect())
+}
+
 fn portrait_cover(item: &Value) -> Option<(u64, String, String)> {
     // Games only: a game's soundtrack (type 11) or DLC (4) has its own art.
     if item.get("type").and_then(|v| v.as_i64()).unwrap_or(TYPE_GAME) != TYPE_GAME {

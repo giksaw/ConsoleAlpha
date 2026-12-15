@@ -370,6 +370,20 @@ button {
   font-size: 12px;
 }
 
+.frpage .g .frrate {
+  font-size: 12px;
+}
+
+.frpage .g .frweb {
+  font-size: 12px;
+  text-decoration: underline;
+  width: fit-content;
+}
+
+.frpage .g .frweb:hover {
+  color: var(--text);
+}
+
 /* A giveaway that's new since the page was last opened */
 .frpage .g.frnew .cv {
   box-shadow: 0 0 0 2px #b5dc78;
