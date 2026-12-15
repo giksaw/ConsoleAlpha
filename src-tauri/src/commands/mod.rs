@@ -238,6 +238,13 @@ pub async fn get_free_games(refresh: Option<bool>) -> Result<FreeGames, String> 
     Ok(free_games::free_games(&http_client()?, refresh.unwrap_or(false)).await)
 }
 
+/// Whether a newer release is on GitHub. The Store build doesn't check (the
+/// Store updates it) and answers with `store_build: true`.
+#[tauri::command]
+pub async fn check_for_update() -> Result<crate::services::updates::UpdateCheck, String> {
+    crate::services::updates::check(&http_client()?).await
+}
+
 /// A page of one of the Trending page's tabs ("top_sellers", "new_trending",
 /// "multiplayer", "most_played", "upcoming" or "search" with `query`), with
 /// the filter panel's filters, starting at `start` (0, then the previous

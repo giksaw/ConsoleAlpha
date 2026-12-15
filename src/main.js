@@ -27,6 +27,7 @@ let settings = {
   show_stores_in_sidebar: true,
   show_owned_games: true, // list owned-but-not-installed games on a store's page
   sgdb_key: "",   // SteamGridDB API key (optional) for artwork of non-Steam games
+  check_updates: true, // GitHub build: look for a newer release once a day
 };
 let storeConfig = {
   stores: { steam: true, epic: true, gog: true },
@@ -71,6 +72,7 @@ const dlgEl = $("#dlg");
 const covDlgEl = $("#covdlg");
 const fndEl = $("#fnd");
 const foundBarEl = $("#found");
+const updBarEl = $("#upd");
 const menuEl = $("#menu");
 const padEl = $("#pad");
 
@@ -1438,6 +1440,7 @@ function renderSettings() {
       </label>
       <span style="grid-column:1/-1;color:var(--mute);font-size:12px">Get a free key at steamgriddb.com → Preferences → API. <a href="#" id="sgdb-link">Open the page</a></span>
     </div>
+    ${updateSettingsHtml()}
   </div>`;
 
   const rb = $("#rescan");
@@ -2387,6 +2390,109 @@ function renderFree() {
     ${dealsFailed ? failed(errors.find((e) => !e.startsWith("Epic")))
       : deals.length ? grid(deals, "deal") : `<p class="frsub">Nothing is 100% off in other stores right now. Check back later.</p>`}
   </div>`;
+}
+
+// ── Updates (GitHub build) ───────────────────────────────────────────────────
+// Looks for a newer GitHub release once a day and offers its download page.
+// Nothing is downloaded here. The Microsoft Store build is updated by the
+// Store: the backend reports `store_build` and no check is made.
+const APP_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "";
+const UPDATE_CHECK_MS = 24 * 3600 * 1000;
+const UPDATE_KEY = "cabinet_update";
+let updateInfo = null;   // { current, latest, available, url, store_build, at, dismissed }
+let updateChecking = false;
+let updateError = "";
+
+function loadUpdateState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(UPDATE_KEY) || "null");
+    // A result from before the app was updated says nothing about this version.
+    if (saved && saved.current === APP_VERSION) updateInfo = saved;
+  } catch {}
+}
+
+function saveUpdateState() {
+  try { localStorage.setItem(UPDATE_KEY, JSON.stringify(updateInfo)); } catch {}
+}
+
+async function checkForUpdate({ manual = false } = {}) {
+  if (!isTauri || updateChecking) return;
+  if (!manual) {
+    if (settings.check_updates === false || updateInfo?.store_build) { renderUpdateBanner(); return; }
+    if (updateInfo && Date.now() - (updateInfo.at || 0) < UPDATE_CHECK_MS) { renderUpdateBanner(); return; }
+  }
+  updateChecking = true;
+  updateError = "";
+  if (currentPage === "set") renderSettings();
+  try {
+    const r = await invoke("check_for_update");
+    // Keep "Later" for the same release; a newer one asks again.
+    const dismissed = updateInfo && updateInfo.dismissed === r.latest ? updateInfo.dismissed : "";
+    updateInfo = { ...r, at: Date.now(), dismissed };
+    saveUpdateState();
+  } catch (e) {
+    // Offline or GitHub unreachable: say so only when asked.
+    updateError = String(e);
+  }
+  updateChecking = false;
+  renderUpdateBanner();
+  if (currentPage === "set") renderSettings();
+  if (manual) {
+    if (updateError) toast("Couldn't check for updates");
+    else if (updateInfo.available) toast(`Version ${updateInfo.latest} is available`);
+    else if (!updateInfo.store_build) toast("You're on the latest version");
+  }
+}
+
+function updateAvailable() {
+  return !!(updateInfo && updateInfo.available && !updateInfo.store_build && updateInfo.url);
+}
+
+function renderUpdateBanner() {
+  if (!updateAvailable() || settings.check_updates === false || updateInfo.dismissed === updateInfo.latest) {
+    updBarEl.classList.remove("on");
+    updBarEl.innerHTML = "";
+    return;
+  }
+  updBarEl.innerHTML = `<span>Game Console Alpha <b>${esc(updateInfo.latest)}</b> is available. You have ${esc(updateInfo.current)}.</span>
+    <button class="btn" id="upd-get">Download</button>
+    <button class="btn o" id="upd-later">Later</button>`;
+  updBarEl.classList.add("on");
+}
+
+function dismissUpdate() {
+  if (!updateInfo) return;
+  updateInfo.dismissed = updateInfo.latest;
+  saveUpdateState();
+  renderUpdateBanner();
+  if (currentPage === "set") renderSettings();
+  toast("You can still get it from Sources & settings");
+}
+
+function openUpdatePage() {
+  if (updateAvailable()) openExternal(updateInfo.url);
+}
+
+// The Updates section of the settings page.
+function updateSettingsHtml() {
+  if (!isTauri) return "";
+  const version = updateInfo?.current || APP_VERSION;
+  if (updateInfo?.store_build) {
+    return `<h2>Updates</h2>
+      <div class="src"><div><b>Version ${esc(version)}</b></div><span></span>
+        <span style="grid-column:1/-1">Installed from the Microsoft Store, which keeps it up to date.</span></div>`;
+  }
+  let status;
+  if (updateChecking) status = "Checking…";
+  else if (updateError) status = `Couldn't check: ${esc(updateError)}`;
+  else if (updateAvailable()) status = `Version ${esc(updateInfo.latest)} is available. <a href="#" id="upd-get2">Download it</a>`;
+  else if (updateInfo?.at) status = `Up to date · checked ${esc(relativeTime(new Date(updateInfo.at).toISOString()).toLowerCase())}`;
+  else status = "Not checked yet";
+  return `<h2>Updates</h2>
+    <div class="src"><div><b>Version ${esc(version)}</b></div>
+      <button class="btn o" id="upd-check" ${updateChecking ? "disabled" : ""}>Check now</button>
+      <span style="grid-column:1/-1">${status}</span></div>
+    <div class="src"><div><b>Check for updates automatically</b></div><button class="tg ${settings.check_updates !== false ? "on" : ""}" data-setting="check_updates" aria-pressed="${settings.check_updates !== false}" aria-label="Check for updates automatically"></button><span style="grid-column:1/-1">Once a day, asks GitHub for the latest release. Nothing is downloaded without you.</span></div>`;
 }
 
 // ── Details panel ────────────────────────────────────────────────────────────
@@ -3345,6 +3451,9 @@ function setupEventListeners() {
     if (gfReset) { e.preventDefault(); resetIgnoredFolders(gfReset.dataset.gfReset); return; }
     if (e.target.id === "found-review") { openFoundDialog(foundGames); return; }
     if (e.target.id === "found-later") { foundNotNow(); return; }
+    if (e.target.id === "upd-get" || e.target.id === "upd-get2") { e.preventDefault(); openUpdatePage(); return; }
+    if (e.target.id === "upd-later") { dismissUpdate(); return; }
+    if (e.target.id === "upd-check") { checkForUpdate({ manual: true }); return; }
     if (e.target.id === "fnd-add") { addFoundGames(); return; }
     if (e.target.id === "fnd-ignore") { ignoreFoundGame(); return; }
     if (e.target.id === "fnd-later") { foundNotNow(); return; }
@@ -3413,6 +3522,7 @@ function setupEventListeners() {
       settings[key] = !(tg.getAttribute("aria-pressed") === "true");
       saveSettings();
       if (key === "keep_in_tray") syncTraySetting();
+      if (key === "check_updates") { renderUpdateBanner(); checkForUpdate(); }
       renderAll();
       return;
     }
@@ -3528,6 +3638,7 @@ async function init() {
   loadSavedSizes();
   loadHiddenGames();
   loadCoverLookup();
+  loadUpdateState();
   setupEventListeners();
   setupGamepadWatcher();
   syncTraySetting();
@@ -3548,6 +3659,9 @@ async function init() {
   }
   // The sidebar's "Free games" count; loads in the background.
   loadFreeGames();
+  // A newer release on GitHub (at most once a day, also while in the tray).
+  checkForUpdate();
+  setInterval(() => checkForUpdate(), 3600 * 1000);
   // After the scan, so games a store just installed aren't offered as new.
   await checkGameFolders();
   setInterval(() => {
