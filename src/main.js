@@ -2243,7 +2243,7 @@ function openTrendPanel(t) {
     ${renderTrendCover(t)}
     <h2>${esc(t.name)}</h2>
     ${t.description ? `<p>${esc(t.description)}</p>` : ""}
-    <div${actsAttrs}>${main}<button class="btn o" id="tstore">View on Steam</button></div>
+    <div${actsAttrs}>${main}<button class="btn o" id="tstore">${storeAppInstalled("steam") ? "Open in Steam" : "View on Steam"}</button></div>
     <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
   panelEl.classList.add("on");
   scrimEl.classList.add("on");
@@ -2508,7 +2508,7 @@ function renderFreeCard(f, kind) {
       <div class="grow"><b title="${esc(f.title)}">${esc(f.title)}</b></div>
       <span class="pr">${sub}</span>${hint ? `<span class="pr frhint">${esc(hint)}</span>` : ""}
       ${freeRating(f)}
-      ${app ? `<span class="pr frweb" data-free-web="${esc(f.id)}" role="link" title="Open the store page in your browser">Open in browser</span>` : ""}
+      ${app && app.store !== "steam" ? `<span class="pr frweb" data-free-web="${esc(f.id)}" role="link" title="Open the store page in your browser">Open in browser</span>` : ""}
     </button>`;
 }
 
@@ -2736,9 +2736,20 @@ function storePageUrl(game) {
 }
 
 function openStorePage(game) {
+  const steamId = game.owned && game.store === "steam" ? game.app_id : (/^steam_(\d+)$/.exec(game.id || "") || [])[1];
+  if (steamId) { openSteamPage(steamId); return; }
   const url = storePageUrl(game);
   if (url) openExternal(url);
   else toast("No store page for this game");
+}
+
+// A Steam store page in the Steam client when it's installed, else the website.
+async function openSteamPage(appId) {
+  if (storeAppInstalled("steam")) {
+    try { await invoke("open_in_store_app", { store: "steam", id: String(appId) }); return; }
+    catch { /* fall back to the website */ }
+  }
+  openExternal(`https://store.steampowered.com/app/${encodeURIComponent(appId)}/`);
 }
 
 function closePanel() {
@@ -3547,7 +3558,7 @@ function setupEventListeners() {
       return;
     }
     if (e.target.id === "tstore" && trendSelected) {
-      openExternal(`https://store.steampowered.com/app/${encodeURIComponent(trendSelected.app_id)}/`);
+      openSteamPage(trendSelected.app_id);
       return;
     }
     // Torrent source / site-search buttons in the panel's Torrents row

@@ -8,8 +8,9 @@
 //! - Everything else: CheapShark's deals API with `upperPrice=0`, which tracks
 //!   Steam, GOG, Humble, Fanatical and others. Only real price drops count
 //!   (a normal price above zero, 100% savings); Epic deals are left out because
-//!   the Epic sections already list them. Links go through CheapShark's
-//!   redirect, as its API terms ask.
+//!   the Epic sections already list them. Web links go through CheapShark's
+//!   redirect; Steam deals open in the Steam client instead when it's
+//!   installed (the user's choice), which skips the redirect.
 
 use crate::services::trending;
 use chrono::{DateTime, Utc};
