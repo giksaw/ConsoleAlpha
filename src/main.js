@@ -596,7 +596,46 @@ function getFilteredGames() {
     if (!pb) return -1;
     return Date.parse(pb) - Date.parse(pa);
   });
+  else if (sortBy === "played") games.sort((a, b) =>
+    (playtimeOf(b) - playtimeOf(a)) || a.name.localeCompare(b.name));
   return games;
+}
+
+// ── Play time ────────────────────────────────────────────────────────────────
+// What the stores record on this PC (Steam for now), read fresh from disk at
+// startup and when the window comes back to the front, so a session that just
+// ended shows up.
+let playtimes = {};          // game id → seconds
+let lastPlaytimeRead = 0;
+
+async function loadPlaytimes() {
+  if (!isTauri) return;
+  lastPlaytimeRead = Date.now();
+  try { playtimes = await invoke("get_playtimes"); }
+  catch (e) { console.error("Failed to read play time:", e); }
+}
+
+async function refreshPlaytimesOnFocus() {
+  if (Date.now() - lastPlaytimeRead < 60 * 1000) return;
+  const before = JSON.stringify(playtimes);
+  await loadPlaytimes();
+  if (JSON.stringify(playtimes) === before) return;
+  if (currentPage === "lib") renderLibrary();
+  if (selectedGame && panelEl.classList.contains("on") && !selectedGame.owned) openPanel(selectedGame);
+}
+
+function playtimeOf(game) {
+  return playtimes[game.id] || game.total_playtime_seconds || 0;
+}
+
+// "45 minutes", "9.3 hours", "1,452 hours"; "" when nothing is recorded.
+function formatPlaytime(secs) {
+  if (!secs) return "";
+  const mins = Math.round(secs / 60);
+  if (mins < 60) return `${mins} minute${mins === 1 ? "" : "s"}`;
+  const hours = secs / 3600;
+  const text = hours < 100 ? String(Math.round(hours * 10) / 10) : Math.round(hours).toLocaleString();
+  return `${text} hour${text === "1" ? "" : "s"}`;
 }
 
 // ── Persistence (localStorage) ───────────────────────────────────────────────
@@ -1266,6 +1305,7 @@ function renderTop() {
     <input class="q" id="q" placeholder="Search games" value="${esc(searchQuery)}" aria-label="Search games">
     <select class="sel" id="so" aria-label="Sort">
       <option value="recent">Recently played</option>
+      <option value="played">Most played</option>
       <option value="az">A to Z</option>
     </select>
     <div class="vt"><button data-v="grid" class="${currentView === "grid" ? "on" : ""}">Grid</button><button data-v="list" class="${currentView === "list" ? "on" : ""}">List</button></div>
@@ -1310,7 +1350,7 @@ function renderLibrary() {
         <span>${esc(sourceName(g))}${hiddenGames.has(g.id) ? " · hidden" : ""}</span>
       </button>`).join("") + `</div>`;
   } else {
-    h = `<table class="tbl"><thead><tr><th></th><th>Name</th><th>Store</th><th class="r">Size</th><th>Last played</th><th></th><th></th></tr></thead><tbody>`
+    h = `<table class="tbl"><thead><tr><th></th><th>Name</th><th>Store</th><th class="r">Size</th><th>Last played</th><th class="r">Play time</th><th></th><th></th></tr></thead><tbody>`
       + games.map((g) => g.owned ? `
         <tr class="own ${installBusy(g) ? "busy" : ""}" data-id="${esc(g.id)}" data-own="${esc(g.id)}">
           <td>${renderThumb(g)}</td>
@@ -1318,6 +1358,7 @@ function renderLibrary() {
           <td>${esc(sourceName(g))}</td>
           <td class="r">—</td>
           <td data-inst="${esc(g.id)}">${installLine(g)}</td>
+          <td class="r">${esc(formatPlaytime(playtimeOf(g)) || "—")}</td>
           <td class="r"><button class="btn o" data-install="${esc(g.id)}" style="padding:5px 14px">Install</button></td>
           <td class="r"><button class="dots-inline" data-menu="${esc(g.id)}" aria-label="Options for ${esc(g.name)}">&#8942;</button></td>
         </tr>` : `
@@ -1327,6 +1368,7 @@ function renderLibrary() {
           <td>${esc(sourceName(g))}</td>
           <td class="r" data-size="${esc(g.id)}">${esc(sizeLabel(g))}</td>
           <td>${relativeTime(lastPlayed(g))}</td>
+          <td class="r">${esc(formatPlaytime(playtimeOf(g)) || "—")}</td>
           <td class="r">${isRemoved(g)
             ? `<span class="mute">Not on this PC</span>`
             : `<button class="btn" data-play="${esc(g.id)}" style="padding:5px 14px">Play</button>`}</td>
@@ -2644,6 +2686,7 @@ function openPanel(game) {
         <button class="${status === "finished" ? "on" : ""}" data-st="finished">Finished</button>
       </div></dd>
       <dt>Last played</dt><dd>${relativeTime(lastPlayed(game))}</dd>
+      ${playtimeOf(game) ? `<dt>Play time</dt><dd title="As recorded by ${esc(sourceName(game))}">${esc(formatPlaytime(playtimeOf(game)))}</dd>` : ""}
       <dt>Install size</dt><dd data-size="${esc(game.id)}">${esc(sizeLabel(game))}</dd>
       <dt>Location</dt><dd style="word-break:break-all">${esc(loc)}</dd>
     </dl>`;
@@ -3769,6 +3812,7 @@ async function init() {
   await loadCoverOverrides();
   await loadFavorites();
   await loadCachedGames();
+  await loadPlaytimes();
   await checkInstalls();
   await loadStoreConfig();
   await loadDetectedStores();
@@ -3794,6 +3838,7 @@ async function init() {
   // Show a popup that was held back while the window was hidden or in the background.
   window.addEventListener("focus", presentFoundGames);
   window.addEventListener("focus", checkInstallsOnFocus);
+  window.addEventListener("focus", refreshPlaytimesOnFocus);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) return;
     presentFoundGames();

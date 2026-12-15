@@ -11,3 +11,4 @@ pub mod torrent;
 pub mod uninstall;
 pub mod free_games;
 pub mod updates;
+pub mod playtime;

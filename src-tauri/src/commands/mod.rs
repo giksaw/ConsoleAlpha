@@ -254,6 +254,15 @@ pub async fn get_free_games(refresh: Option<bool>) -> Result<FreeGames, String> 
     Ok(free_games::free_games(&http_client()?, refresh.unwrap_or(false)).await)
 }
 
+/// Play time the stores record on this PC: game id → seconds. Steam only
+/// for now. Read fresh each call, so it's current after a session ends.
+#[tauri::command]
+pub async fn get_playtimes() -> Result<std::collections::HashMap<String, u64>, String> {
+    tauri::async_runtime::spawn_blocking(crate::services::playtime::playtimes)
+        .await
+        .map_err(|e| format!("Play time read failed: {}", e))
+}
+
 /// Whether a newer release is on GitHub. The Store build doesn't check (the
 /// Store updates it) and answers with `store_build: true`.
 #[tauri::command]

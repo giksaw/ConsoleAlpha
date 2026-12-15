@@ -149,7 +149,7 @@ fn current_user_library_cache(steam: &Path) -> Option<HashSet<u32>> {
 }
 
 /// The signed-in account (Steam running), else the most recently used one.
-fn active_account_dir(accounts: &[PathBuf]) -> Option<PathBuf> {
+pub(crate) fn active_account_dir(accounts: &[PathBuf]) -> Option<PathBuf> {
     #[cfg(windows)]
     {
         use winreg::enums::HKEY_CURRENT_USER;

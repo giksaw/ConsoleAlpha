@@ -44,6 +44,7 @@ pub fn run() {
             commands::uninstall_game,
             commands::get_free_games,
             commands::check_for_update,
+            commands::get_playtimes,
             commands::search_steam_covers,
             commands::search_steamgriddb_covers,
             commands::browse_store,
