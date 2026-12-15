@@ -35,10 +35,12 @@ let settings = {
 // preview in settings (sidebar, page, accent).
 const THEMES = [
   { id: "default", name: "Default", swatch: ["#101214", "#151719", "#e8e5de"] },
-  { id: "christmas", name: "Christmas", swatch: ["#0a1510", "#0f1d17", "#d6343c"] },
+  { id: "snow", name: "Snow", swatch: ["#0d1218", "#121820", "#d4e8fb"] },
 ];
 
 function applyTheme() {
+  // "christmas" was the first seasonal theme; Snow replaced it.
+  if (settings.theme === "christmas") { settings.theme = "snow"; saveSettings(); }
   const theme = THEMES.some((t) => t.id === settings.theme) ? settings.theme : "default";
   if (theme === "default") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = theme;

@@ -1645,79 +1645,83 @@ dt {
    The default theme is the :root palette at the top. Others override it via
    <html data-theme="…">, set from Sources & settings → Appearance. */
 
-/* Christmas: pine green, warm white, red buttons, gold headings, lights along
-   the top bar and snow drifting down the sidebar. */
-:root[data-theme="christmas"] {
-  --bg: #0f1d17;
-  --rail: #0a1510;
-  --line: #233b2e;
-  --text: #f6f0e4;
-  --mute: #a3b8aa;
-  --hi: #d6343c;
-  --on: #fff8ef;
-  --gold: #e2bd5f;
+/* Snow: a cold winter night. Blue-grey slate, icy white accents, and soft
+   snow falling across the whole window. */
+:root[data-theme="snow"] {
+  --bg: #121820;
+  --rail: #0d1218;
+  --line: #243040;
+  --text: #edf3f9;
+  --mute: #93a3b6;
+  --hi: #d4e8fb;
+  --on: #0e1621;
+  --ice: #9ccbf2;
 }
 
-:root[data-theme="christmas"] .rail h4 {
-  color: var(--gold);
+:root[data-theme="snow"] .rail h4 {
+  color: var(--ice);
 }
 
-:root[data-theme="christmas"] .ri.on {
-  background: #d6343c1f;
+:root[data-theme="snow"] .ri.on {
+  background: #9ccbf214;
 }
 
-:root[data-theme="christmas"] .top {
-  position: relative;
-}
-
-/* A string of lights hanging under the top bar */
-:root[data-theme="christmas"] .top::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -5px;
-  height: 8px;
-  pointer-events: none;
-  background:
-    radial-gradient(circle at 12px 4px, #ff5a5f 0 3px, transparent 3.5px) 0 0 / 96px 8px repeat-x,
-    radial-gradient(circle at 36px 4px, var(--gold) 0 3px, transparent 3.5px) 0 0 / 96px 8px repeat-x,
-    radial-gradient(circle at 60px 4px, #4fd08a 0 3px, transparent 3.5px) 0 0 / 96px 8px repeat-x,
-    radial-gradient(circle at 84px 4px, #6fb6ff 0 3px, transparent 3.5px) 0 0 / 96px 8px repeat-x;
-  filter: drop-shadow(0 0 3px #ffd98a88);
-  animation: xmas-twinkle 2.4s ease-in-out infinite alternate;
-  z-index: 1;
-}
-
-@keyframes xmas-twinkle {
-  from { opacity: .65; }
-  to { opacity: 1; }
-}
-
-/* Snow drifting down the sidebar */
-:root[data-theme="christmas"] .rail {
-  background-image:
-    radial-gradient(circle, #ffffffb0 0 1.2px, transparent 1.6px),
-    radial-gradient(circle, #ffffff70 0 1px, transparent 1.4px),
-    radial-gradient(circle, #ffffff50 0 1.6px, transparent 2px);
-  background-size: 90px 110px, 140px 150px, 200px 230px;
-  background-position: 10px 0, 60px 40px, 120px 90px;
-  animation: xmas-snow 30s linear infinite;
-}
-
-@keyframes xmas-snow {
-  to {
-    background-position: 40px 440px, 30px 600px, 150px 690px;
-  }
-}
-
-:root[data-theme="christmas"] .pad {
+:root[data-theme="snow"] .pad {
   background: var(--rail);
 }
 
+/* Snowfall: two layers of flakes drifting at different speeds. Each layer is
+   one tile taller than the window and slides down exactly one tile, so the
+   loop is seamless; moving it with transform keeps it off the main thread. */
+:root[data-theme="snow"] body::before,
+:root[data-theme="snow"] body::after {
+  content: "";
+  position: fixed;
+  /* Wider than the window: the flakes drift sideways a little. */
+  left: -40px;
+  right: -40px;
+  pointer-events: none;
+  z-index: 9;
+}
+
+:root[data-theme="snow"] body::before {
+  top: -240px;
+  bottom: 0;
+  background-image:
+    radial-gradient(circle at 30px 40px, #ffffffd0 0 1.9px, transparent 2.6px),
+    radial-gradient(circle at 150px 130px, #ffffffa0 0 1.5px, transparent 2.1px),
+    radial-gradient(circle at 230px 200px, #ffffff90 0 2.1px, transparent 2.8px),
+    radial-gradient(circle at 100px 210px, #ffffffb0 0 1.3px, transparent 1.9px);
+  background-size: 260px 240px;
+  opacity: .6;
+  animation: snow-near 14s linear infinite;
+}
+
+:root[data-theme="snow"] body::after {
+  top: -320px;
+  bottom: 0;
+  background-image:
+    radial-gradient(circle at 80px 60px, #ffffff80 0 .9px, transparent 1.3px),
+    radial-gradient(circle at 260px 210px, #ffffff70 0 1px, transparent 1.4px),
+    radial-gradient(circle at 190px 290px, #ffffff60 0 .8px, transparent 1.2px);
+  background-size: 340px 320px;
+  opacity: .5;
+  animation: snow-far 26s linear infinite;
+}
+
+@keyframes snow-near {
+  from { transform: translate(0, 0); }
+  to { transform: translate(30px, 240px); }
+}
+
+@keyframes snow-far {
+  from { transform: translate(0, 0); }
+  to { transform: translate(-20px, 320px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  :root[data-theme="christmas"] .rail,
-  :root[data-theme="christmas"] .top::after {
+  :root[data-theme="snow"] body::before,
+  :root[data-theme="snow"] body::after {
     animation: none;
   }
 }
