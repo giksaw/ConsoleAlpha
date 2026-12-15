@@ -164,7 +164,7 @@ fn read_catalog(path: &Path) -> HashMap<String, serde_json::Value> {
 
 /// A standalone game: in the "games" category, not an add-on, and not
 /// pointing at a main game of its own.
-fn is_base_game(item: &serde_json::Value) -> bool {
+pub(crate) fn is_base_game(item: &serde_json::Value) -> bool {
     let cats: Vec<&str> = item
         .get("categories")
         .and_then(|c| c.as_array())
@@ -179,7 +179,7 @@ fn is_base_game(item: &serde_json::Value) -> bool {
 }
 
 /// Portrait box art (matches the 2:3 grid), else the wide one.
-fn cover_url(item: &serde_json::Value) -> Option<String> {
+pub(crate) fn cover_url(item: &serde_json::Value) -> Option<String> {
     let images = item.get("keyImages")?.as_array()?;
     let find = |kind: &str| {
         images

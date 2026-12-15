@@ -570,16 +570,18 @@ pub fn detect_stores() -> Vec<DetectedStore> {
         path: steam,
     });
 
-    // Epic Games
-    let epic = format!(
-        "{}\\Epic\\EpicGamesLauncher\\Data\\Manifests",
-        program_data
-    );
+    // Epic Games: the new launcher (v2, its data folder) or the old one (manifests).
+    let epic = crate::scanners::epic_v2::data_dir()
+        .map(|p| p.to_string_lossy().to_string())
+        .or_else(|| {
+            let old = format!("{}\\Epic\\EpicGamesLauncher\\Data\\Manifests", program_data);
+            dir_exists(&old).then_some(old)
+        });
     stores.push(DetectedStore {
         id: "epic".into(),
         name: "Epic Games".into(),
-        installed: dir_exists(&epic),
-        path: if dir_exists(&epic) { Some(epic) } else { None },
+        installed: epic.is_some(),
+        path: epic,
     });
 
     // GOG Galaxy

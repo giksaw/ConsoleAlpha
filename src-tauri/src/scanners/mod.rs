@@ -3,6 +3,7 @@ pub mod battlenet;
 pub(crate) mod common;
 pub mod ea;
 pub mod epic;
+pub mod epic_v2;
 pub mod gog;
 pub mod itch;
 pub mod riot;
