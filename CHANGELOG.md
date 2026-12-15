@@ -601,6 +601,22 @@ Phases 12 to 12.5 below: removed games move to Uninstalled, a Library refresh bu
   - Free games shows 2 now and 1 next, with local dates, and the sidebar shows 2.
   - Trending still loads, and Settings lists Riot Games.
 
+## Release 0.7.0 (Dec 15, 2026)
+Phase 13 below: the new Epic Games Launcher, play time, an update checker, Free games improvements and themes. The README, TECHNICAL.md and the privacy policy are updated to match.
+
+## Phase 13 — New Epic Launcher, Play Time, Updates, Themes (Dec 15, 2026)
+- **New Epic Games Launcher.** Epic's December 2026 launcher moved everything to `%LOCALAPPDATA%\com.epicgames.eglv2` and deleted the old manifests, so Epic games and the launcher stopped being detected. Installed games, owned games, install progress and detection now read the new launcher's files, and the old launcher's as a fallback. Game ids are unchanged, so favorites and covers carry over. Owned games already installed through another store (VALORANT via Riot) aren't offered for install.
+- **Play time** from Steam (`localconfig.vdf`) and the new Epic launcher (`playtime-cache.json`): in the details panel, a list-view column and a **Most played** sort. Epic's last played date is read too.
+- **Update checker** for the GitHub build: once a day it asks GitHub for the latest release and shows a banner (Download / Later). Settings → Updates has the version, Check now and an on/off toggle. The Microsoft Store build never checks.
+- **Free games:**
+  - New giveaways are highlighted, and the sidebar count turns green until the page is opened.
+  - Epic's "free now" and "coming next" share one row.
+  - Steam user reviews and Metacritic scores are shown.
+  - Clicking opens the game in the Epic Games Launcher or Steam when installed.
+- **Steam links** (Store page, Trending's Open in Steam, Steam deals) open in the Steam client, and only fall back to the website when Steam isn't installed.
+- **Themes:** Settings → Appearance. Default keeps the current look; **Snow** is a blue-grey winter night with falling snow. (A Christmas theme was tried and replaced.)
+- The GitHub installer and uninstaller use the app icon instead of NSIS's default.
+
 ---
 
 ## Known Issues

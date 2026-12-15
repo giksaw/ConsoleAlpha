@@ -30,6 +30,8 @@ Got a game from somewhere else? Add it yourself in a couple of clicks, or tell t
 
 Deleted a game? It moves to **Uninstalled** instead of pretending it's still there. Click the **↻** button to refresh your library any time.
 
+See how long you've played: **play time** from Steam and Epic Games shows on each game, with a **Most played** sort. Works with both the old and the new Epic Games Launcher.
+
 ### ⬇️ Install and uninstall games
 The Steam and Epic Games pages also show the games you own but haven't installed. Click **Install**, and that store's installer opens. You can watch the download's progress and speed right on the game's card.
 
@@ -40,8 +42,9 @@ The **Free games** page shows what you can grab for free right now:
 
 - **Epic Games' weekly giveaways**, with when each one ends, and **next week's** free games
 - Paid games that are **100% off** for a limited time on Steam, GOG, Humble and other stores
+- **Steam user reviews** and Metacritic scores, so you know what's worth grabbing
 
-The sidebar shows how many games are free to claim right now.
+Click a game and it opens right in the **Epic Games Launcher** or **Steam**. New giveaways are highlighted, and the sidebar count lights up until you've had a look.
 
 ### 🔥 Discover what's popular
 The **Trending** page shows what's hot on Steam right now, with prices in your own currency:
@@ -64,6 +67,7 @@ Press **Start** on your controller and the app switches to a big-screen **contro
 - Mark **favorites**, and hide games you don't want to see (you can always bring them back)
 - Sort games into **Backlog / Playing / Finished**
 - **Grid or list** view, search, and a **Recently played** list
+- Pick a **theme**: the classic dark look, or **Snow** for the winter
 - Right-click any game to play it, install or uninstall it, open its store page or folder, change its cover, favorite it or hide it
 
 ### 🔒 Private by design
@@ -121,7 +125,7 @@ No. It reads what your launchers have already saved on your PC. It never asks fo
 <details>
 <summary><b>How do I update it?</b></summary>
 
-For now, download the newest installer from [Releases](https://github.com/giksaw/ConsoleAlpha/releases) and run it. Automatic updates are [on the way](#-coming-next).
+The app tells you when a new version is out: click **Download** on the banner, then run the new installer. Your games and settings are kept. You can also check any time in **Sources & settings → Updates**.
 </details>
 
 <details>
@@ -137,7 +141,7 @@ It's coming soon, and it will update itself. Install either the Store version or
 | | Feature | What it means for you |
 |---|---|---|
 | 🖥️ | **Can it run on my PC?** | Before you buy or install a game, see whether your PC meets its minimum and recommended requirements: processor, graphics card, memory and disk space, checked against your own hardware. |
-| 🔄 | **Automatic updates** | The app tells you when a new version is out and updates itself, so you never have to check for a new download. |
+| 🔄 | **One-click updates** | The app already tells you when a new version is out; next, it will install the update for you too. |
 | 🏪 | **Microsoft Store** | Install it straight from the Microsoft Store. |
 
 Want something that isn't on this list? 👇

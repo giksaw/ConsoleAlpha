@@ -42,7 +42,7 @@ Each launcher has a scanner in `src-tauri/src/scanners/`. They read local files 
 | Store           | Source                                                              | Launched via                       |
 | --------------- | ------------------------------------------------------------------- | ---------------------------------- |
 | Steam           | Registry `SteamPath` → `libraryfolders.vdf` → `appmanifest_*.acf`   | `steam://rungameid/<id>`           |
-| Epic Games      | `%ProgramData%\Epic\EpicGamesLauncher\Data\Manifests\*.item`        | `com.epicgames.launcher://` link   |
+| Epic Games      | New launcher (Dec 2026): `%LOCALAPPDATA%\com.epicgames.eglv2\installations.jsonl` (titles and art from its `cache\prod\catalog-cache.json`); old launcher: `%ProgramData%\Epic\EpicGamesLauncher\Data\Manifests\*.item`. Both are read and merged by app name. | `com.epicgames.launcher://` link   |
 | GOG Galaxy      | Registry `HKLM\SOFTWARE\WOW6432Node\GOG.com\Games`                  | The game's executable              |
 | Battle.net      | Uninstall entries run by `Blizzard Uninstaller.exe --uid=…`         | The game's `… Launcher.exe`        |
 | Ubisoft Connect | Registry `…\Ubisoft\Launcher\Installs\<id>`                         | `uplay://launch/<id>/0`            |
@@ -59,6 +59,8 @@ Each launcher has a scanner in `src-tauri/src/scanners/`. They read local files 
 
 **Uninstalling** (`services/uninstall.rs`): Steam uses `steam://uninstall/<id>`. Other games use the registry Uninstall entry whose InstallLocation is the game's folder, or whose uninstaller sits directly in it; it is started with `ShellExecuteW` so UAC can prompt. Epic and Xbox have no uninstall link, so the app opens the Epic library or `ms-settings:appsfeatures`. The app never deletes files itself.
 
+**Play time** (`services/playtime.rs`): Steam's `userdata\<account>\config\localconfig.vdf` (`Software/Valve/Steam/apps/<id>/playtime`, minutes) for the signed-in account, and the new Epic launcher's `cache\prod\account\<account>\playtime-cache.json` (`totalTime`, seconds). Read fresh at startup and when the window regains focus. Epic's last played comes from its `last-played.json`.
+
 **Game folders** (`services/game_folders.rs`): the user picks folders such as `D:\Games`. Each subfolder that isn't in the library yet is offered as a new game, once. Answers are remembered in `game_folders.json`.
 
 ### Owned but not installed games
@@ -70,8 +72,9 @@ Both of these are read from the launcher's own local files. No login and no Web 
   - Names and types come from `appcache/appinfo.vdf`.
   - Live install progress, speed and verifying come from `logs/content_log.txt`.
 - **Epic** (`services/epic_library.rs`):
-  - Ownership comes from `%LOCALAPPDATA%\EpicGamesLauncher\Saved\Data\OC_<account>.dat`.
-  - Names and art come from `catcache.bin`, which also lists games the user doesn't own, so it is only used to describe owned ones.
+  - New launcher: ownership from `cache\prod\account\<account>\library-cache.json`, names, art and the add-on filter from `catalog-cache.json`, installs in progress from `installations.jsonl` (`complete: false`; no total size, so no percentage).
+  - Old launcher: ownership from `%LOCALAPPDATA%\EpicGamesLauncher\Saved\Data\OC_<account>.dat`; names and art from `catcache.bin`, which also lists games the user doesn't own, so it is only used to describe owned ones.
+  - Owned games already installed through another store (VALORANT via Riot) are not offered.
 
 Clicking **Install** opens the store's own install dialog through its URI scheme. The download runs in that launcher.
 
@@ -82,7 +85,14 @@ Clicking **Install** opens the store's own install dialog through its URI scheme
 | Data                         | Endpoint                                                                 |
 | ---------------------------- | ------------------------------------------------------------------------ |
 | Epic giveaways (now, next)   | `store-site-backend-static.ak.epicgames.com/freeGamesPromotions` (user's region). An offer with `discountPercentage: 0` is free. |
-| 100% off in other stores     | `cheapshark.com/api/1.0/deals?upperPrice=0`, keeping deals with a normal price above 0; Epic's own are skipped. Links go through CheapShark's redirect. |
+| 100% off in other stores     | `cheapshark.com/api/1.0/deals?upperPrice=0`, keeping deals with a normal price above 0; Epic's own are skipped. Web links go through CheapShark's redirect. |
+| Ratings                      | CheapShark's Steam rating and Metacritic score for deals; for Epic giveaways, Steam user reviews of the same game (exact title, or the base game of an "… Edition") via `storesearch` + `IStoreBrowseService/GetItems`. |
+
+Clicking a giveaway opens it in the store's app when that launcher is detected: `com.epicgames.launcher://store/p/<slug>` or `steam://store/<id>` (built in the backend by `open_in_store_app` from a checked id). Unseen giveaways are highlighted; the "seen" list is `cabinet_free_seen`.
+
+### Updates
+
+`services/updates.rs` asks `api.github.com/repos/giksaw/ConsoleAlpha/releases/latest` at most once a day (Settings can turn it off) and compares versions numerically; a newer one shows a banner linking to the release page. Nothing is downloaded. The MSIX build has package identity (`GetCurrentPackageFullName`), so it never checks: the Store updates it.
 
 ### Trending page
 
@@ -124,7 +134,7 @@ For games that aren't on Steam, you can add a free [SteamGridDB](https://www.ste
 | Data | Location |
 | ---- | -------- |
 | Library cache, favorites, store toggles, game folders | `%APPDATA%\com.giksaw.gameconsolealpha\*.json` (`game_cache.json`, `favorites.json`, `game_folders.json`, …) |
-| Custom games, settings (including the SteamGridDB key), statuses, hidden games, last launches, cover lookups, install sizes, Trending filters | WebView `localStorage` (`cabinet_*` keys) |
+| Custom games, settings (including the SteamGridDB key and theme), statuses, hidden games, last launches, cover lookups, install sizes, Trending filters | WebView `localStorage` (`cabinet_*` keys) |
 | Custom cover images | WebView IndexedDB (`cabinet` → `covers`) |
 
 The GitHub and Microsoft Store builds share these locations. The MSIX turns off file and registry virtualization, so games started from it also write to the real AppData and registry.

@@ -26,7 +26,7 @@
 <body>
 <main>
   <h1>Game Console Alpha Privacy Policy</h1>
-  <p class="date">Last updated: 29 November 2026</p>
+  <p class="date">Last updated: 15 December 2026</p>
 
   <p>Game Console Alpha is a desktop app for Windows, made by Giksaw Interactive (Gladson Mathew), that gathers the games installed on your PC
   into one library, and can list games you own in Steam or Epic Games that aren't installed yet. This policy explains what information the app uses, where it goes, and what stays on your PC.</p>
@@ -39,8 +39,8 @@
   <h2>Information that stays on your PC</h2>
   <p>To find your games, Game Console Alpha reads files and Windows registry entries left by game launchers you have installed
   (such as Steam, Epic Games, GOG Galaxy, Battle.net, Ubisoft Connect, EA app, Xbox, Amazon Games, itch.io and Rockstar
-  Games). For Steam and Epic Games it also reads the launcher's own local record of the games you own, so it can list
-  ones that aren't installed. It only reads these files; it does not change them, and it never signs in to your accounts.</p>
+  Games, Riot Games). For Steam and Epic Games it also reads the launcher's own local record of the games you own, so it can list
+  ones that aren't installed, and the play time those launchers record for each game. It only reads these files; it does not change them, and it never signs in to your accounts.</p>
   <p>When you click <strong>Install</strong>, Game Console Alpha asks Steam or Epic Games to install the game. The
   launcher shows its own install window and does the download; Game Console Alpha follows its progress by reading the
   launcher's local files.</p>
@@ -49,14 +49,15 @@
     <li>the list of games it found, their install folders and sizes;</li>
     <li>your favorites, hidden games, custom games you added, launch options and cover-art choices;</li>
     <li>when you last launched each game from the app;</li>
-    <li>your settings, including a SteamGridDB API key if you choose to enter one.</li>
+    <li>which free games you have already seen on the Free games page, and the result of the last update check;</li>
+    <li>your settings, including your theme and a SteamGridDB API key if you choose to enter one.</li>
   </ul>
   <p>None of this is sent to the developer. Uninstalling the app does not delete it automatically; you can delete the
   <code>com.giksaw.gameconsolealpha</code> folders in <code>%APPDATA%</code> and <code>%LOCALAPPDATA%</code> to remove it.</p>
 
   <h2>Information sent to other services</h2>
-  <p>Game Console Alpha connects to the internet only to find and show cover art, and to show the Trending and Free games
-  pages. Like any web request, each one reveals your IP address to the service you connect to.</p>
+  <p>Game Console Alpha connects to the internet only to find and show cover art, to show the Trending and Free games
+  pages, and to check whether a newer version is out. Like any web request, each one reveals your IP address to the service you connect to.</p>
   <table>
     <tr><th>Service</th><th>What is sent</th><th>When</th></tr>
     <tr><td>Steam store and Steam Web API<br><small>store.steampowered.com, api.steampowered.com</small></td>
@@ -76,8 +77,11 @@
     <tr><td>CheapShark game deals<br><small>cheapshark.com</small></td>
         <td>Only a request for the current 100%-off deals; nothing about you or your games</td>
         <td>When the app starts and when you open the Free games page (at most every 30 minutes)</td></tr>
-    <tr><td>Store websites, in your web browser<br><small>Epic Games Store, or another store through cheapshark.com</small></td>
-        <td>The page of the free game you clicked</td>
+    <tr><td>Steam store search and Steam Web API<br><small>store.steampowered.com, api.steampowered.com</small></td>
+        <td>Names of the current Epic giveaways, and Steam app IDs of free games, to show their Steam user reviews</td>
+        <td>Together with the free-games lists (at most every 30 minutes)</td></tr>
+    <tr><td>Store apps or websites<br><small>Epic Games Launcher, Steam, or another store through cheapshark.com</small></td>
+        <td>The page of the free game you clicked (opened in the Epic Games Launcher or Steam when installed, otherwise in your web browser)</td>
         <td>Only when you click a game on the Free games page</td></tr>
     <tr><td>Steam store search and Steam Web API<br><small>store.steampowered.com, api.steampowered.com</small></td>
         <td>Names of installed games that aren't from Steam, or the words you type in the cover dialog's artwork search</td>
@@ -94,9 +98,12 @@
     <tr><td>Google Search, in your web browser</td>
         <td>The game's name</td>
         <td>Only when you click "Google Images" in the cover dialog</td></tr>
-    <tr><td>Store websites, in your web browser<br><small>Steam, Epic Games Store, GOG, itch.io, Microsoft Store</small></td>
+    <tr><td>Store pages<br><small>Steam (in the Steam app when installed), Epic Games Store, GOG, itch.io, Microsoft Store</small></td>
         <td>The game's Steam app ID, or its name as a store search</td>
-        <td>Only when you click "Open store page"</td></tr>
+        <td>Only when you click "Open store page" or "Open in Steam"</td></tr>
+    <tr><td>GitHub releases<br><small>api.github.com</small></td>
+        <td>Only a request for the latest release's version number; nothing about you or your games</td>
+        <td>Once a day in the version downloaded from GitHub, unless you turn it off in Settings. The Microsoft Store version never checks</td></tr>
   </table>
   <p>These services handle that information under their own privacy policies. Games, launchers and websites that you
   open from Game Console Alpha are separate programs with their own privacy practices.</p>
