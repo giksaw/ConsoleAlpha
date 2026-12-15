@@ -535,7 +535,10 @@ function findGame(id) {
 function ownedGamesFor(filter) {
   if (!ownedGames.length) return [];
   const installed = new Set(baseGames().map((g) => g.id));
-  const notInstalled = ownedGames.filter((g) => !installed.has(g.id));
+  // Also the same game installed through another store (VALORANT is in the
+  // Epic library but installed by the Riot Client).
+  const installedNames = new Set(baseGames().filter((g) => !isRemoved(g)).map((g) => normalizeName(g.name)));
+  const notInstalled = ownedGames.filter((g) => !installed.has(g.id) && !installedNames.has(normalizeName(g.name)));
   if (filter === "hidden") return notInstalled.filter((g) => hiddenGames.has(g.id));
   if (!settings.show_owned_games) return [];
   return notInstalled.filter((g) => g.source === filter && !hiddenGames.has(g.id));

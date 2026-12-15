@@ -9,7 +9,11 @@
 //! - Installs: `Data\Manifests\*.item` (installed) and `Data\Manifests\Pending\*.item`
 //!   (in progress, with the total `InstallSize`). Epic logs no live progress,
 //!   so progress is estimated from bytes on disk.
+//!
+//! The new launcher (v2, see `scanners::epic_v2`) replaces all three with its
+//! library cache, catalog cache and installations.jsonl; it's used when present.
 
+use crate::scanners::epic_v2;
 use crate::services::store_library::{InstallStatus, LibraryGame};
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -40,8 +44,20 @@ struct Owned {
 // ── Owned games ──────────────────────────────────────────────────────────────
 
 pub fn owned_uninstalled_games() -> Vec<LibraryGame> {
-    let Some(owned) = read_ownership_cache() else { return Vec::new() };
-    let catalog = read_catalog(&epic_data_dir().join("Catalog").join("catcache.bin"));
+    // The new launcher's library cache when there is one, else the old one's.
+    let (owned, catalog) = match epic_v2::library() {
+        Some(library) => (
+            library
+                .into_iter()
+                .map(|l| Owned { namespace: l.namespace, catalog_item_id: l.item_id, app_name: l.app_name })
+                .collect(),
+            epic_v2::catalog(),
+        ),
+        None => {
+            let Some(owned) = read_ownership_cache() else { return Vec::new() };
+            (owned, read_catalog(&epic_data_dir().join("Catalog").join("catcache.bin")))
+        }
+    };
     let installed = installed_app_names();
 
     let mut seen = HashSet::new();
@@ -220,12 +236,13 @@ fn base64_decode(input: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// AppNames with a finished install manifest.
+/// AppNames with a finished install, in either launcher.
 fn installed_app_names() -> HashSet<String> {
     manifests(&epic_data_dir().join("Manifests"))
         .into_iter()
         .filter(|m| !m.incomplete)
         .map(|m| m.app_name)
+        .chain(epic_v2::installations().into_iter().filter(|i| i.complete).map(|i| i.app_name))
         .collect()
 }
 
@@ -286,15 +303,21 @@ const STALL_SECS: u64 = 60;
 
 pub fn install_status(app_ids: &[String]) -> Vec<InstallStatus> {
     let data = epic_data_dir().join("Manifests");
-    let installed: HashSet<String> = manifests(&data)
-        .into_iter()
-        .filter(|m| !m.incomplete)
-        .map(|m| m.app_name)
-        .collect();
-    let pending: HashMap<String, Manifest> = manifests(&data.join("Pending"))
+    let installed = installed_app_names();
+    let mut pending: HashMap<String, Manifest> = manifests(&data.join("Pending"))
         .into_iter()
         .map(|m| (m.app_name.clone(), m))
         .collect();
+    // The new launcher marks an install in progress `complete: false`. It
+    // records no total size, so these show bytes and speed without a percentage.
+    for i in epic_v2::installations().into_iter().filter(|i| !i.complete) {
+        pending.entry(i.app_name.clone()).or_insert(Manifest {
+            app_name: i.app_name,
+            install_location: i.dir,
+            install_size: 0,
+            incomplete: true,
+        });
+    }
 
     app_ids
         .iter()
@@ -486,5 +509,19 @@ mod tests {
     #[test]
     fn decodes_base64() {
         assert_eq!(base64_decode(b"W3siaWQiOjF9XQ==").unwrap(), br#"[{"id":1}]"#);
+    }
+
+    /// This PC: `cargo test --lib live_epic_owned -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn live_epic_owned() {
+        let games = owned_uninstalled_games();
+        println!("{} owned, not installed", games.len());
+        for g in games.iter().take(8) {
+            println!("{} | {} | {}", g.id, g.name, g.app_id);
+        }
+        let ids: Vec<String> = games.iter().take(2).map(|g| g.app_id.clone()).collect();
+        println!("{:?}", install_status(&ids));
+        assert!(!games.iter().any(|g| g.name == "Brotato"), "installed game listed as not installed");
     }
 }
