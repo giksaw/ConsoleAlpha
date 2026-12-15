@@ -2536,13 +2536,23 @@ function renderFree() {
   const dealsFailed = errors.some((e) => !e.startsWith("Epic"));
   const failed = (e) => `<p class="frsub">Couldn't load this list (${esc(e)}).</p>`;
 
+  // Epic gives away one or two games at a time: now and next share one row.
+  const row = (list, kind) => `<div class="frrow">${list.map((f) => renderFreeCard(f, kind)).join("")}</div>`;
+  const epicNow = epicFailed ? failed(errors.find((e) => e.startsWith("Epic")))
+    : epic_now.length ? row(epic_now, "now") : `<p class="frsub">No Epic giveaway is running right now.</p>`;
   scrollEl.innerHTML = `<div class="frpage">
-    <h2>Free on Epic Games now</h2>
-    <p class="frsub">Claim these on the Epic Games Store before the giveaway ends and they're yours to keep.</p>
-    ${epicFailed ? failed(errors.find((e) => e.startsWith("Epic")))
-      : epic_now.length ? grid(epic_now, "now") : `<p class="frsub">No Epic giveaway is running right now.</p>`}
-    ${epic_next.length ? `<h2>Coming next on Epic</h2>
-      <p class="frsub">Free once the current giveaway ends.</p>${grid(epic_next, "next")}` : ""}
+    <div class="frepic">
+      <section class="frcol">
+        <h2>Free on Epic Games now</h2>
+        <p class="frsub">Claim before the giveaway ends and it's yours to keep.</p>
+        ${epicNow}
+      </section>
+      ${epic_next.length ? `<section class="frcol frnext">
+        <h2>Coming next</h2>
+        <p class="frsub">Free once the current giveaway ends.</p>
+        ${row(epic_next, "next")}
+      </section>` : ""}
+    </div>
     <h2>100% off in other stores</h2>
     <p class="frsub">Paid games that are free to keep for a limited time on Steam, GOG, Humble, Fanatical and others. Deals from <a href="#" id="frcs">CheapShark</a>.</p>
     ${dealsFailed ? failed(errors.find((e) => !e.startsWith("Epic")))

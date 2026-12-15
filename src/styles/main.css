@@ -365,6 +365,44 @@ button {
   display: block;
 }
 
+/* Epic's giveaways: "free now" and "coming next" side by side in one row */
+.frepic {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px 0;
+}
+
+.frcol {
+  padding-right: 36px;
+}
+
+.frcol.frnext {
+  padding-left: 36px;
+  border-left: 1px solid var(--line);
+}
+
+.frcol h2 {
+  margin-top: 0;
+}
+
+.frrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.frrow .g {
+  width: 170px;
+}
+
+/* Too narrow for both: stack them, without the divider */
+@media (max-width: 760px) {
+  .frcol.frnext {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
 .frpage .g .frhint {
   color: #b5dc78;
   font-size: 12px;
