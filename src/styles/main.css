@@ -1640,3 +1640,128 @@ dt {
 #fnd {
   width: min(540px, 92vw);
 }
+
+/* ── Themes ──────────────────────────────────────────────────────────────────
+   The default theme is the :root palette at the top. Others override it via
+   <html data-theme="…">, set from Sources & settings → Appearance. */
+
+/* Christmas: pine green, warm white, red buttons, gold headings, lights along
+   the top bar and snow drifting down the sidebar. */
+:root[data-theme="christmas"] {
+  --bg: #0f1d17;
+  --rail: #0a1510;
+  --line: #233b2e;
+  --text: #f6f0e4;
+  --mute: #a3b8aa;
+  --hi: #d6343c;
+  --on: #fff8ef;
+  --gold: #e2bd5f;
+}
+
+:root[data-theme="christmas"] .rail h4 {
+  color: var(--gold);
+}
+
+:root[data-theme="christmas"] .ri.on {
+  background: #d6343c1f;
+}
+
+:root[data-theme="christmas"] .top {
+  position: relative;
+}
+
+/* A string of lights hanging under the top bar */
+:root[data-theme="christmas"] .top::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -5px;
+  height: 8px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 12px 4px, #ff5a5f 0 3px, transparent 3.5px) 0 0 / 96px 8px repeat-x,
+    radial-gradient(circle at 36px 4px, var(--gold) 0 3px, transparent 3.5px) 0 0 / 96px 8px repeat-x,
+    radial-gradient(circle at 60px 4px, #4fd08a 0 3px, transparent 3.5px) 0 0 / 96px 8px repeat-x,
+    radial-gradient(circle at 84px 4px, #6fb6ff 0 3px, transparent 3.5px) 0 0 / 96px 8px repeat-x;
+  filter: drop-shadow(0 0 3px #ffd98a88);
+  animation: xmas-twinkle 2.4s ease-in-out infinite alternate;
+  z-index: 1;
+}
+
+@keyframes xmas-twinkle {
+  from { opacity: .65; }
+  to { opacity: 1; }
+}
+
+/* Snow drifting down the sidebar */
+:root[data-theme="christmas"] .rail {
+  background-image:
+    radial-gradient(circle, #ffffffb0 0 1.2px, transparent 1.6px),
+    radial-gradient(circle, #ffffff70 0 1px, transparent 1.4px),
+    radial-gradient(circle, #ffffff50 0 1.6px, transparent 2px);
+  background-size: 90px 110px, 140px 150px, 200px 230px;
+  background-position: 10px 0, 60px 40px, 120px 90px;
+  animation: xmas-snow 30s linear infinite;
+}
+
+@keyframes xmas-snow {
+  to {
+    background-position: 40px 440px, 30px 600px, 150px 690px;
+  }
+}
+
+:root[data-theme="christmas"] .pad {
+  background: var(--rail);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme="christmas"] .rail,
+  :root[data-theme="christmas"] .top::after {
+    animation: none;
+  }
+}
+
+/* Theme picker in settings */
+.themes {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  margin-top: 6px;
+}
+
+.theme-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--mute);
+  font-size: 12.5px;
+}
+
+.theme-pick.on {
+  border-color: var(--hi);
+  color: var(--text);
+}
+
+.theme-pick i {
+  position: relative;
+  display: block;
+  width: 120px;
+  height: 64px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #ffffff14;
+}
+
+/* The accent colour, drawn as a little button */
+.theme-pick em {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 30px;
+  height: 11px;
+  border-radius: 3px;
+}

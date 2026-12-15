@@ -28,7 +28,21 @@ let settings = {
   show_owned_games: true, // list owned-but-not-installed games on a store's page
   sgdb_key: "",   // SteamGridDB API key (optional) for artwork of non-Steam games
   check_updates: true, // GitHub build: look for a newer release once a day
+  theme: "default",    // a THEMES id
 };
+
+// Looks: the default dark theme, and seasonal ones. `swatch` draws the
+// preview in settings (sidebar, page, accent).
+const THEMES = [
+  { id: "default", name: "Default", swatch: ["#101214", "#151719", "#e8e5de"] },
+  { id: "christmas", name: "Christmas", swatch: ["#0a1510", "#0f1d17", "#d6343c"] },
+];
+
+function applyTheme() {
+  const theme = THEMES.some((t) => t.id === settings.theme) ? settings.theme : "default";
+  if (theme === "default") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = theme;
+}
 let storeConfig = {
   stores: { steam: true, epic: true, gog: true },
 };
@@ -1469,7 +1483,17 @@ function renderSettings() {
 
   const tg = (key, n, d, v) => `<div class="src"><div><b>${n}</b></div><button class="tg ${v ? "on" : ""}" data-setting="${key}" aria-pressed="${v}" aria-label="${n}"></button><span style="grid-column:1/-1">${d}</span></div>`;
 
+  const current = THEMES.some((t) => t.id === settings.theme) ? settings.theme : "default";
+  const themePicks = THEMES.map((t) => `<button class="theme-pick ${t.id === current ? "on" : ""}" data-theme-pick="${t.id}" aria-pressed="${t.id === current}">
+      <i style="background:linear-gradient(90deg, ${t.swatch[0]} 0 28%, ${t.swatch[1]} 28% 100%)"><em style="background:${t.swatch[2]}"></em></i>
+      ${esc(t.name)}${t.id === "default" ? " (default)" : ""}
+    </button>`).join("");
+
   scrollEl.innerHTML = `<div class="sec">
+    <h2>Appearance</h2>
+    <div class="src"><div><b>Theme</b></div><span></span>
+      <div class="themes">${themePicks}</div>
+    </div>
     <h2>Stores &amp; launchers</h2>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><span style="color:var(--mute)">${games.length} games across ${STORE_CATALOG.filter((s) => enabledStores[s.id] !== false).length} enabled launchers</span><button class="btn" id="rescan">Rescan now</button></div>
     ${STORE_CATALOG.map(srcRow).join("")}
@@ -3644,6 +3668,14 @@ function setupEventListeners() {
     if (e.target.id === "upd-get" || e.target.id === "upd-get2") { e.preventDefault(); openUpdatePage(); return; }
     if (e.target.id === "upd-later") { dismissUpdate(); return; }
     if (e.target.id === "upd-check") { checkForUpdate({ manual: true }); return; }
+    const themePick = e.target.closest("[data-theme-pick]");
+    if (themePick) {
+      settings.theme = themePick.dataset.themePick;
+      saveSettings();
+      applyTheme();
+      renderSettings();
+      return;
+    }
     if (e.target.id === "fnd-add") { addFoundGames(); return; }
     if (e.target.id === "fnd-ignore") { ignoreFoundGame(); return; }
     if (e.target.id === "fnd-later") { foundNotNow(); return; }
@@ -3822,6 +3854,7 @@ function setupEventListeners() {
 // ── Init ─────────────────────────────────────────────────────────────────────
 async function init() {
   loadSettings();
+  applyTheme();
   loadCustomGames();
   loadGameStatuses();
   loadLastLaunched();
